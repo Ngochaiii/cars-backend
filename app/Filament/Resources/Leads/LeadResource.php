@@ -77,13 +77,8 @@ class LeadResource extends Resource
                 ->disabled()
                 ->columnSpanFull(),
 
-            // Tra từ IP lúc nhận lead (job ResolveLeadLocation) — chỉ đọc,
-            // nhân viên không tự sửa khu vực.
-            TextInput::make('location')
-                ->label('Khu vực (theo IP)')
-                ->disabled()
-                ->dehydrated(false)
-                ->placeholder('Chưa tra được'),
+            // Không hiện cột location (tra từ IP): IP mạng di động VN ra cổng
+            // Hà Nội/TP.HCM nên khu vực sai, nhân viên dễ loại nhầm khách thật.
             TextInput::make('ip')
                 ->label('IP')
                 ->disabled()
@@ -103,11 +98,6 @@ class LeadResource extends Resource
                 TextColumn::make('phone')->label('Điện thoại')->searchable()->copyable(),
                 TextColumn::make('form.name')->label('Form')->badge()->color('gray'),
                 TextColumn::make('product.name')->label(Catalog::label('product.single'))->toggleable(),
-                TextColumn::make('location')
-                    ->label('Khu vực')
-                    ->placeholder('—')
-                    ->tooltip(fn ($record) => $record->ip)
-                    ->toggleable(),
                 TextColumn::make('status')
                     ->label('Trạng thái')
                     ->badge()

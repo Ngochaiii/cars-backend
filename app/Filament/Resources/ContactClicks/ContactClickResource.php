@@ -84,10 +84,6 @@ class ContactClickResource extends Resource
                     ->label('Thiết bị')
                     ->formatStateUsing(fn (?string $state) => $state === 'mobile' ? 'Điện thoại' : 'Máy tính')
                     ->toggleable(),
-                TextColumn::make('location')
-                    ->label('Khu vực (theo IP)')
-                    ->placeholder('—')
-                    ->toggleable(),
             ])
             ->filters([
                 SelectFilter::make('channel')

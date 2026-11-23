@@ -101,7 +101,7 @@ class LeadLocationTest extends TestCase
         Http::assertSentCount(1);
     }
 
-    public function test_admin_thay_khu_vuc_trong_bang_lien_he(): void
+    public function test_admin_khong_hien_khu_vuc_theo_ip_de_tranh_loai_nham_khach(): void
     {
         $this->actingAs(User::create(['name' => 'Admin', 'email' => 'admin@test.local', 'password' => 'x']));
 
@@ -111,8 +111,8 @@ class LeadLocationTest extends TestCase
 
         Livewire::test(ManageLeads::class)
             ->assertSuccessful()
-            ->assertTableColumnExists('location')
+            ->assertTableColumnDoesNotExist('location')
             ->assertCanSeeTableRecords([$lead])
-            ->assertSee('Bắc Giang, VN');
+            ->assertDontSee('Bắc Giang, VN');
     }
 }
