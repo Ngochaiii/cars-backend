@@ -10,7 +10,7 @@
     Biến: $products · $posts
 --}}
 @extends('frontend.layout', [
-    'title'       => catalog_setting('site_name', config('app.name')),
+    'title'       => catalog_setting('home_title') ?: catalog_setting('site_name', config('app.name')),
     'description' => catalog_setting('site_description'),
     'canonical'   => rtrim(config('app.url'), '/').'/',
     'ogImage'     => \App\Support\Url::asset(

@@ -131,16 +131,87 @@ class SeoTest extends TestCase
         $this->assertStringNotContainsString('con-nhap', $xml);
     }
 
-    public function test_sitemap_khong_liet_ke_url_danh_muc_se_redirect(): void
+    public function test_sitemap_bo_trang_danh_muc_va_phu_kien_de_google_don_suc_cho_trang_xe(): void
     {
+        $accessories = Category::create(['name' => 'Phụ kiện', 'slug' => 'phu-kien']);
+        $suv = Category::create(['name' => 'SUV', 'slug' => 'suv']);
+        config(['catalog.frontend.accessory_category' => 'phu-kien']);
+
+        Product::create(['name' => 'VF 6', 'slug' => 'vf-6', 'status' => 'published', 'category_id' => $suv->id]);
+        Product::create(['name' => 'Ô dù', 'slug' => 'o-du', 'status' => 'published', 'category_id' => $accessories->id]);
+
+        $xml = $this->get('/sitemap.xml')->assertOk()->getContent();
+
+        $this->assertStringContainsString('<loc>https://lexus.vn/san-pham/vf-6</loc>', $xml);
+        // Trang /phu-kien vẫn có, từng món phụ kiện thì không.
+        $this->assertStringContainsString('<loc>https://lexus.vn/phu-kien</loc>', $xml);
+        $this->assertStringNotContainsString('/san-pham/o-du', $xml);
+        $this->assertStringNotContainsString('/danh-muc/', $xml);
+    }
+
+    public function test_bat_lai_danh_muc_thi_khong_liet_ke_url_danh_muc_se_redirect(): void
+    {
+        config(['catalog.seo.sitemap_includes' => ['product', 'category', 'post', 'page']]);
         Category::create(['name' => 'Phụ kiện', 'slug' => 'phu-kien']);
         Category::create(['name' => 'SUV', 'slug' => 'suv']);
 
         $xml = $this->get('/sitemap.xml')->assertOk()->getContent();
 
-        $this->assertStringContainsString('<loc>https://lexus.vn/phu-kien</loc>', $xml);
         $this->assertStringContainsString('<loc>https://lexus.vn/danh-muc/suv</loc>', $xml);
         $this->assertStringNotContainsString('/danh-muc/phu-kien', $xml);
+    }
+
+    // --- Tiêu đề / mô tả khi ô SEO để trống ---
+
+    public function test_o_seo_trong_thi_tieu_de_trang_xe_la_ten_xe_kem_ten_site(): void
+    {
+        Setting::put('site_name', 'VinFast Bắc Giang');
+        Product::create([
+            'name' => 'VF 8 The All New', 'slug' => 'vf-8-moi', 'status' => 'published',
+            'tagline' => 'SUV điện cỡ D',
+            'seo' => ['title' => null, 'description' => null, 'canonical' => null, 'image' => null],
+        ]);
+
+        $this->get('/san-pham/vf-8-moi')
+            ->assertOk()
+            ->assertSee('<title>VF 8 The All New — VinFast Bắc Giang</title>', false)
+            ->assertSee('<meta name="description" content="SUV điện cỡ D">', false);
+    }
+
+    public function test_o_seo_trong_thi_bai_viet_lay_tieu_de_va_tom_tat_cua_bai(): void
+    {
+        Setting::put('site_name', 'VinFast Bắc Giang');
+        Post::create([
+            'title' => 'Thuê pin ô tô điện linh hoạt', 'slug' => 'thue-pin', 'status' => 'published',
+            'excerpt' => 'Chính sách thuê pin của VinFast.',
+            'seo' => ['title' => null, 'description' => null],
+        ]);
+
+        $this->get(\App\Support\Url::absolute('post', 'thue-pin'))
+            ->assertOk()
+            ->assertSee('<title>Thuê pin ô tô điện linh hoạt</title>', false)
+            ->assertSee('<meta name="description" content="Chính sách thuê pin của VinFast.">', false);
+    }
+
+    public function test_tieu_de_trang_chu_va_danh_sach_xe_khai_trong_cai_dat(): void
+    {
+        Setting::put('site_name', 'VinFast Bắc Giang');
+        Setting::put('home_title', 'VinFast Bắc Giang – Giá lăn bánh, trả góp');
+        Setting::put('products_title', 'Giá xe VinFast Bắc Giang');
+        Setting::put('products_description', 'Bảng giá lăn bánh các dòng xe VinFast.');
+
+        $this->get('/')->assertSee('<title>VinFast Bắc Giang – Giá lăn bánh, trả góp</title>', false);
+        $this->get('/san-pham')
+            ->assertSee('<title>Giá xe VinFast Bắc Giang</title>', false)
+            ->assertSee('<meta name="description" content="Bảng giá lăn bánh các dòng xe VinFast.">', false);
+    }
+
+    public function test_chua_khai_thi_tieu_de_trang_chu_la_ten_website(): void
+    {
+        Setting::put('site_name', 'VinFast Bắc Giang');
+
+        $this->get('/')->assertSee('<title>VinFast Bắc Giang</title>', false);
+        $this->get('/san-pham')->assertSee('<title>'.catalog_label('product.plural').'</title>', false);
     }
 
     public function test_sitemap_la_xml_hop_le(): void

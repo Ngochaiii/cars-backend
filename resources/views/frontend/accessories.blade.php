@@ -8,7 +8,7 @@
     Biến: $category · $products (paginator)
 --}}
 @extends('frontend.layout', [
-    'title'       => data_get($category->seo, 'title', $category->name),
+    'title'       => data_get($category->seo, 'title') ?: $category->name,
     'description' => data_get($category->seo, 'description')
         ?: $category->description
         ?: 'Phụ kiện chính hãng, thiết bị sạc và sản phẩm chăm sóc xe.',

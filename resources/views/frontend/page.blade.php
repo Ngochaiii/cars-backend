@@ -4,7 +4,7 @@
     bên phải. Thẻ đó lấy thẳng từ Cài đặt nên trang nào cũng dùng lại được.
 --}}
 @extends('frontend.layout', [
-    'title'       => data_get($page->seo, 'title', $page->title),
+    'title'       => data_get($page->seo, 'title') ?: $page->title,
     'description' => data_get($page->seo, 'description'),
     'canonical'   => \App\Support\Url::absolute('page', $page->slug),
 ])

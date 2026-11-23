@@ -134,6 +134,12 @@ return [
             'fields' => [
                 'site_name' => ['label' => 'Tên website', 'type' => 'text'],
 
+                // Thẻ <title> trang chủ. Trống thì lấy Tên website — mà tên
+                // ngắn quá thì Google không biết trang bán gì.
+                'home_title' => ['label' => 'Tiêu đề SEO trang chủ (trống thì lấy Tên website)', 'type' => 'text'],
+                'products_title' => ['label' => 'Tiêu đề SEO trang danh sách xe', 'type' => 'text'],
+                'products_description' => ['label' => 'Mô tả SEO trang danh sách xe', 'type' => 'textarea'],
+
                 // Meta description của trang chủ.
                 'site_description' => ['label' => 'Mô tả ngắn', 'type' => 'textarea'],
 
@@ -467,8 +473,11 @@ return [
         // Bật sitemap.xml tại {APP_URL}/sitemap.xml
         'sitemap' => true,
 
-        // Loại trang đưa vào sitemap
-        'sitemap_includes' => ['product', 'category', 'post', 'page'],
+        // Loại trang đưa vào sitemap. Trang danh mục (/danh-muc/...) cố ý không
+        // có mặt: mỗi trang chỉ vài thẻ xe, không ai tìm "SUV cỡ A", mà Google
+        // site mới chỉ lập chỉ mục vài chục trang — để nó dồn sức cho trang xe.
+        // Thêm 'category' lại nếu danh mục có nội dung riêng đáng xếp hạng.
+        'sitemap_includes' => ['product', 'post', 'page'],
 
         // Route tĩnh có nội dung cần Google lập chỉ mục. Search/compare
         // cố ý không có mặt vì sinh nhiều URL theo query string.

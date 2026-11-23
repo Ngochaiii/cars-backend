@@ -124,6 +124,24 @@ class QuickQuoteTest extends TestCase
         $this->assertSame(['utm_source' => 'google', 'utm_medium' => 'cpc'], $lead->utm);
     }
 
+    public function test_trang_danh_sach_xe_co_o_bao_gia_chung_giu_nguon_quang_cao(): void
+    {
+        $box = $this->quickQuote($this->get('/san-pham?gclid=abc123')->assertOk()->getContent());
+
+        $this->assertStringContainsString('Nhận báo giá lăn bánh xe VinFast', $box);
+        $this->assertStringContainsString('action="'.url('/gui-form/dat-coc').'"', $box);
+        $this->assertStringContainsString('name="utm_source" value="google"', $box);
+        // Chưa chọn xe thì không gắn xe nào — tư vấn hỏi khi gọi lại.
+        $this->assertStringNotContainsString('product_id', $box);
+    }
+
+    public function test_gui_o_bao_gia_chung_khong_kem_xe_van_luu_lead(): void
+    {
+        $this->postJson('/gui-form/dat-coc', ['name' => 'Chị Lan', 'phone' => '0912345678'])->assertCreated();
+
+        $this->assertNull(Lead::sole()->product_id);
+    }
+
     private function quickQuote(string $html): string
     {
         $this->assertSame(1, preg_match('/<div[^>]*data-quick-quote.*?<\/form>/s', $html, $m), 'Không thấy ô báo giá nhanh');

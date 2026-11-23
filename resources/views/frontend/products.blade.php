@@ -14,7 +14,7 @@
     );
 @endphp
 @extends('frontend.layout', [
-    'title'       => data_get($seo ?? null, 'title', $heading),
+    'title'       => data_get($seo ?? null, 'title') ?: $heading,
     'description' => $indexDescription,
     'canonical'   => $indexCanonical,
     'prev'        => $products->previousPageUrl(),
@@ -43,6 +43,10 @@
                             ? $intro
                             : 'Khám phá thiết kế, quãng đường và công nghệ của từng mẫu xe để tìm lựa chọn phù hợp nhất.' }}
                     </p>
+
+                    @if ($quickQuote ?? null)
+                        @include('frontend.partials.quick-quote')
+                    @endif
                 </div>
 
                 <div class="vehicle-index-hero__summary" aria-label="Tóm tắt danh mục">

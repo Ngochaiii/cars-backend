@@ -96,6 +96,13 @@ class Sitemap
             $query->where('slug', '!=', $slug);
         }
 
+        // Phụ kiện (ô dù, bơm lốp…) không ai tìm theo tên trên Google; liệt kê
+        // vào sitemap chỉ chia bớt lượt Google ghé trang xe. Trang /phu-kien
+        // vẫn có trong sitemap và vẫn dẫn tới từng món.
+        if ($type === 'product') {
+            $query->notInCategory(config('catalog.frontend.accessory_category'));
+        }
+
         // Product/Post có lịch đăng nên phải dùng đúng scope published,
         // tránh làm lộ URL hẹn giờ trong sitemap. Page không có published_at.
         if (in_array($type, ['product', 'post'], true)) {

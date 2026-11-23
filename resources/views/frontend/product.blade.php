@@ -9,8 +9,14 @@
     Biến: $product · $sections · $forms · $fuelCalc
 --}}
 @extends('frontend.layout', [
-    'title'       => data_get($product->seo, 'title', $product->name),
-    'description' => data_get($product->seo, 'description', $product->tagline),
+    // Ô SEO để trống vẫn lưu khoá null, nên phải dùng ?: chứ không phải tham
+    // số mặc định của data_get — không thì <title> rơi về tên website.
+    'title'       => data_get($product->seo, 'title')
+        ?: $product->name.' — '.catalog_setting('site_name', config('app.name')),
+    'description' => data_get($product->seo, 'description')
+        ?: $product->tagline
+        ?: \Illuminate\Support\Str::limit(trim(strip_tags((string) data_get($product->hero, 'intro_body'))), 160, '…')
+        ?: null,
     'canonical'   => data_get($product->seo, 'canonical') ?: \App\Support\Url::absolute('product', $product->slug),
     'ogImage'     => \App\Support\Url::asset(data_get($product->seo, 'image') ?: data_get($product->hero, 'src')),
     'ogType'      => 'product',

@@ -8,8 +8,8 @@
     "rộng" đều vừa đúng cột bài; riêng "tràn hết màn hình" mới phá khung ra.
 --}}
 @extends('frontend.layout', [
-    'title'       => data_get($post->seo, 'title', $post->title),
-    'description' => data_get($post->seo, 'description', $post->excerpt),
+    'title'       => data_get($post->seo, 'title') ?: $post->title,
+    'description' => data_get($post->seo, 'description') ?: $post->excerpt,
     'canonical'   => data_get($post->seo, 'canonical') ?: \App\Support\Url::absolute('post', $post->slug),
     'ogImage'     => \App\Support\Url::asset(data_get($post->seo, 'image') ?: $post->cover),
     'ogType'      => 'article',
