@@ -12,7 +12,7 @@
     // Ô SEO để trống vẫn lưu khoá null, nên phải dùng ?: chứ không phải tham
     // số mặc định của data_get — không thì <title> rơi về tên website.
     'title'       => data_get($product->seo, 'title')
-        ?: $product->name.' — '.catalog_setting('site_name', config('app.name')),
+        ?: trim($product->name).' — '.catalog_setting('site_name', config('app.name')),
     'description' => data_get($product->seo, 'description')
         ?: $product->tagline
         ?: \Illuminate\Support\Str::limit(trim(strip_tags((string) data_get($product->hero, 'intro_body'))), 160, '…')
