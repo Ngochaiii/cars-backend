@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Posts\Pages;
 
 use App\Filament\Resources\Posts\PostResource;
+use App\Services\Articles\ActiveRequestException;
 use App\Services\Articles\GenerationRequests;
 use App\Services\Articles\PublicationReview;
 use App\Support\PostContent;
@@ -51,7 +52,19 @@ class EditPost extends EditRecord
                 ->modalSubmitActionLabel('Viết lại')
                 ->action(function (GenerationRequests $requests): void {
                     $post = $this->getRecord();
-                    $requests->start(auth()->id(), ['title' => $post->title, 'post_id' => $post->getKey()]);
+
+                    try {
+                        $requests->start(auth()->id(), ['title' => $post->title, 'post_id' => $post->getKey()]);
+                    } catch (ActiveRequestException $exception) {
+                        Notification::make()
+                            ->title('Chưa gửi được yêu cầu')
+                            ->body($exception->getMessage())
+                            ->warning()
+                            ->persistent()
+                            ->send();
+
+                        return;
+                    }
 
                     Notification::make()
                         ->title('Đang viết lại bài')

@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Posts\Pages;
 
 use App\Filament\Resources\Posts\PostResource;
+use App\Services\Articles\ActiveRequestException;
 use App\Services\Articles\GenerationRequests;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
@@ -33,7 +34,18 @@ class ListPosts extends ListRecords
                         ->autofocus(),
                 ])
                 ->action(function (array $data, GenerationRequests $requests): void {
-                    $requests->start(auth()->id(), ['title' => $data['title']]);
+                    try {
+                        $requests->start(auth()->id(), ['title' => $data['title']]);
+                    } catch (ActiveRequestException $exception) {
+                        Notification::make()
+                            ->title('Chưa gửi được yêu cầu')
+                            ->body($exception->getMessage())
+                            ->warning()
+                            ->persistent()
+                            ->send();
+
+                        return;
+                    }
 
                     Notification::make()
                         ->title('Đang viết bài')

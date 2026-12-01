@@ -66,7 +66,9 @@ hoặc quyền 401/403 dừng ngay. Bước viết chờ tối đa 75 giây mỗ
 kết nối đã treo nuốt trọn một lượt thử. Hết lượt hoặc worker ngắt quá lâu thì yêu cầu chuyển *Tạm dừng*;
 mở bài và bấm **Thử lại từ bước đã lưu** trong khối *Trợ lý viết bài SEO / GEO*.
 
-Mỗi biên tập viên chỉ có một yêu cầu đang chạy — bấm nhiều lần không tạo thêm bài hay thêm chi phí.
+Bấm lại **cùng một tiêu đề** khi yêu cầu đó đang chạy thì dùng lại yêu cầu cũ, không tạo bài trùng.
+Mỗi biên tập viên chạy tối đa **3 yêu cầu cùng lúc**; đủ chỗ rồi mà gửi tiêu đề mới thì giao diện
+báo rõ đang vướng bài nào — tuyệt đối không im lặng nuốt mất tiêu đề vừa nhập.
 
 ### Khi Gemini từ chối hàng loạt
 

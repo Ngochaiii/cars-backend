@@ -10,6 +10,9 @@ use Illuminate\Support\Facades\Validator;
 
 class GenerationRequests
 {
+    /** Số yêu cầu được chạy cùng lúc cho mỗi biên tập viên, để chặn chi phí API. */
+    private const MAX_ACTIVE = 3;
+
     public function start(int $userId, array $input): ArticleGeneration
     {
         // Biên tập viên chỉ cần tiêu đề. Từ khóa chính, ý định tìm kiếm và dàn ý
@@ -25,10 +28,22 @@ class GenerationRequests
 
         return DB::transaction(function () use ($userId, $input) {
             User::whereKey($userId)->lockForUpdate()->firstOrFail();
-            // One active request per editor prevents repeated clicks and runaway spend.
-            $active = ArticleGeneration::where('user_id', $userId)->whereIn('status', ['queued', 'processing', 'retrying'])->first();
-            if ($active) {
-                return $active;
+
+            $active = ArticleGeneration::where('user_id', $userId)
+                ->whereIn('status', ['queued', 'processing', 'retrying'])
+                ->get();
+
+            // Bấm hai lần cùng một tiêu đề thì dùng lại yêu cầu cũ, không tạo
+            // thêm bài trùng.
+            $same = $active->first(fn (ArticleGeneration $generation): bool => ($generation->input['title'] ?? null) === $input['title']);
+            if ($same) {
+                return $same;
+            }
+
+            // Tiêu đề khác thì phải được gửi đi, chỉ chặn khi đã kín chỗ — và
+            // chặn thì phải nói, không im lặng nuốt mất tiêu đề mới.
+            if ($active->count() >= self::MAX_ACTIVE) {
+                throw new ActiveRequestException($active);
             }
             $generation = ArticleGeneration::create([
                 'user_id' => $userId,

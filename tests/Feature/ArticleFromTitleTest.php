@@ -9,6 +9,7 @@ use App\Models\ArticleGeneration;
 use App\Models\Post;
 use App\Models\PostCategory;
 use App\Models\User;
+use App\Services\Articles\ActiveRequestException;
 use App\Services\Articles\ArticleDraft;
 use App\Services\Articles\ArticlePipeline;
 use App\Services\Articles\GenerationRequests;
@@ -112,6 +113,52 @@ class ArticleFromTitleTest extends TestCase
 
         $this->assertSame($first->id, $second->id);
         $this->assertSame(1, Post::count());
+    }
+
+    public function test_tieu_de_moi_khong_bi_nuot_khi_yeu_cau_cu_dang_chay(): void
+    {
+        $service = app(GenerationRequests::class);
+        $service->start($this->editor->id, ['title' => 'Xe mới về nhà, an tâm xuống phố']);
+
+        $moi = $service->start($this->editor->id, ['title' => 'VF 7 - THIẾT KẾ TƯƠNG LAI. PHONG CÁCH THỜI THƯỢNG.']);
+
+        $this->assertSame('VF 7 - THIẾT KẾ TƯƠNG LAI. PHONG CÁCH THỜI THƯỢNG.', $moi->input['title']);
+        $this->assertSame(2, ArticleGeneration::count());
+        $this->assertSame(2, Post::count());
+    }
+
+    public function test_qua_nhieu_yeu_cau_cung_luc_thi_bao_ro_chu_khong_im_lang(): void
+    {
+        $service = app(GenerationRequests::class);
+        foreach (['Bài một', 'Bài hai', 'Bài ba'] as $title) {
+            $service->start($this->editor->id, ['title' => $title]);
+        }
+
+        try {
+            $service->start($this->editor->id, ['title' => 'Bài bốn']);
+            $this->fail('Phải báo lỗi khi đã đủ yêu cầu đang chạy.');
+        } catch (ActiveRequestException $exception) {
+            // Thông báo phải nêu đúng bài đang chiếm chỗ để biên tập viên biết
+            // phải chờ cái nào.
+            $this->assertStringContainsString('Bài một', $exception->getMessage());
+            $this->assertStringContainsString('Bài ba', $exception->getMessage());
+        }
+
+        $this->assertSame(3, ArticleGeneration::count());
+    }
+
+    public function test_nut_bao_ro_khi_dang_vuong_yeu_cau_khac(): void
+    {
+        $service = app(GenerationRequests::class);
+        foreach (['Bài một', 'Bài hai', 'Bài ba'] as $title) {
+            $service->start($this->editor->id, ['title' => $title]);
+        }
+
+        Livewire::test(ListPosts::class)
+            ->callAction('writeArticleWithAi', ['title' => 'VF 7 - THIẾT KẾ TƯƠNG LAI.'])
+            ->assertNotified('Chưa gửi được yêu cầu');
+
+        $this->assertSame(3, ArticleGeneration::count());
     }
 
     public function test_viet_bai_khong_can_anh_bia(): void
