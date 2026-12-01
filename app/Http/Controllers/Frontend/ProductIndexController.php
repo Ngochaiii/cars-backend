@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Frontend;
 
 use App\Http\Controllers\Controller;
 use App\Support\Catalog;
+use App\Support\MonthlyOffer;
 use App\Support\QuickQuote;
 use App\Support\Url;
 use Illuminate\Contracts\View\View;
@@ -24,11 +25,13 @@ class ProductIndexController extends Controller
             'heading' => catalog_label('product.plural'),
             'intro' => null,
             // Nhóm quảng cáo "VinFast Bắc Giang" trỏ về đây, nên tiêu đề/mô tả
-            // SEO khai riêng trong Cài đặt thay vì chỉ "Dòng xe".
+            // SEO khai riêng trong Cài đặt thay vì chỉ "Dòng xe" — kèm tháng
+            // hiện tại (token {thang} hoặc tự ghép) để khớp quảng cáo.
             'seo' => [
-                'title' => catalog_setting('products_title'),
-                'description' => catalog_setting('products_description'),
+                'title' => MonthlyOffer::listingTitle(catalog_setting('products_title'), catalog_label('product.plural')),
+                'description' => MonthlyOffer::listingDescription(catalog_setting('products_description')),
             ],
+            'monthLine' => Catalog::feature('monthly_offer') ? 'Bảng giá '.MonthlyOffer::long() : null,
             'quickQuote' => QuickQuote::form(),
             'quickQuoteUtm' => QuickQuote::utm($request),
             'canonical' => Url::route('products.index'),

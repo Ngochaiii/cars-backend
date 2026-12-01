@@ -23,7 +23,7 @@ class SeoSection
                 TextInput::make('seo.title')
                     ->label('Thẻ title')
                     ->maxLength(70)
-                    ->helperText('Bỏ trống thì lấy tên bản ghi.'),
+                    ->helperText('Bỏ trống thì lấy tên bản ghi. Riêng trang xe: gõ {thang} để chèn tháng hiện tại (VD "Giá VF 5 {thang}"); không gõ thì hệ thống tự thêm " – Tháng 12" vào cuối nếu còn chỗ.'),
 
                 TextInput::make('seo.canonical')
                     ->label('Canonical')
@@ -32,6 +32,7 @@ class SeoSection
                 Textarea::make('seo.description')
                     ->label('Meta description')
                     ->maxLength(170)
+                    ->helperText('Riêng trang xe: tự mở đầu bằng "Giá tháng 12/2026: ", trừ khi bạn đã gõ {thang} ở chỗ khác.')
                     ->rows(2)
                     ->columnSpanFull(),
 

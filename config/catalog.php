@@ -75,6 +75,11 @@ return [
         // Bộ tính trả góp ở trang chi tiết xe. Chỉ tính khoản vay và lãi —
         // lệ phí lăn bánh do bộ phận khác lo, không thuộc phạm vi web này.
         'loan_calc' => true,
+
+        // Trang xe và /san-pham tự ghi "Tháng 12" / "tháng 12/2026" ở title,
+        // mô tả tìm kiếm và nhãn giá — khớp quảng cáo, tự đổi lúc 00:00 ngày 1.
+        // Ô SEO gõ {thang} để đặt tháng ở chỗ khác.
+        'monthly_offer' => true,
     ],
 
     // Gợi ý tên khi bấm "Thêm mục" trong repeater sections.

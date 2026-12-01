@@ -23,15 +23,26 @@
         @endif
     </div>
 
+    @php
+        // "Giá tháng 12/2026" khớp quảng cáo "Giá … Tháng 12" và tự đổi khi
+        // sang tháng. Phụ kiện / tắt tính năng thì giữ nhãn cũ.
+        $monthly = \App\Support\MonthlyOffer::appliesTo($product);
+    @endphp
     <div class="hero__commerce">
         @if ($priceNow)
             {{-- Con số rút gọn giúp đọc nhanh; giá đầy đủ vẫn nằm ở phần phiên bản. --}}
             <div class="hero__price">
-                <span class="hero__price-label">Giá khởi điểm</span>
+                <span class="hero__price-label">{{ $monthly ? 'Giá '.\App\Support\MonthlyOffer::long() : 'Giá khởi điểm' }}</span>
                 <span class="hero__price-now">{{ catalog_money_short($priceNow) }}</span>
                 @if ($priceWas && $priceWas > $priceNow)
                     <span class="hero__price-was">{{ catalog_money_short($priceWas) }}</span>
                 @endif
+            </div>
+        @elseif ($monthly)
+            {{-- Chưa có giá: vẫn nói đúng tháng, không bao giờ in "0 đ". --}}
+            <div class="hero__price">
+                <span class="hero__price-label">Giá {{ \App\Support\MonthlyOffer::long() }}</span>
+                <span class="hero__price-now">Liên hệ báo giá</span>
             </div>
         @endif
 

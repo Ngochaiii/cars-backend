@@ -35,7 +35,9 @@
 
             <div class="vehicle-index-hero__grid">
                 <div class="vehicle-index-hero__copy">
-                    <span class="eyebrow">Bộ sưu tập xe điện</span>
+                    {{-- /san-pham là trang đích nhóm quảng cáo "VinFast Bắc Giang":
+                         nói rõ bảng giá của tháng nào, tự đổi khi sang tháng. --}}
+                    <span class="eyebrow">{{ $monthLine ?? 'Bộ sưu tập xe điện' }}</span>
                     <h1>{{ $heading }}</h1>
 
                     <p class="lede">

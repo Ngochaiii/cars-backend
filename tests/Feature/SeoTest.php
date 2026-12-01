@@ -20,6 +20,17 @@ class SeoTest extends TestCase
 
         // Url helper đọc config('app.url') lúc gọi nên đặt runtime là đủ.
         config(['app.url' => 'https://lexus.vn']);
+
+        // Title/description trang xe và /san-pham có tháng hiện tại
+        // (MonthlyOffer) — cố định ngày để assert ổn định.
+        \Illuminate\Support\Carbon::setTestNow(\Illuminate\Support\Carbon::parse('2026-12-15 10:00', 'Asia/Ho_Chi_Minh'));
+    }
+
+    protected function tearDown(): void
+    {
+        \Illuminate\Support\Carbon::setTestNow();
+
+        parent::tearDown();
     }
 
     // --- Redirect 301 tự động khi đổi slug ---
@@ -172,6 +183,23 @@ class SeoTest extends TestCase
             'seo' => ['title' => null, 'description' => null, 'canonical' => null, 'image' => null],
         ]);
 
+        // Ô SEO trống vẫn không rơi về tên website trơn; nay kèm tháng hiện tại.
+        $this->get('/san-pham/vf-8-moi')
+            ->assertOk()
+            ->assertSee('<title>Giá VF 8 The All New Tháng 12 – VinFast Bắc Giang</title>', false)
+            ->assertSee('<meta name="description" content="Giá tháng 12/2026: SUV điện cỡ D">', false);
+    }
+
+    public function test_tat_tinh_nang_thang_thi_tieu_de_trang_xe_nhu_cu(): void
+    {
+        config(['catalog.features.monthly_offer' => false]);
+        Setting::put('site_name', 'VinFast Bắc Giang');
+        Product::create([
+            'name' => 'VF 8 The All New', 'slug' => 'vf-8-moi', 'status' => 'published',
+            'tagline' => 'SUV điện cỡ D',
+            'seo' => ['title' => null, 'description' => null],
+        ]);
+
         $this->get('/san-pham/vf-8-moi')
             ->assertOk()
             ->assertSee('<title>VF 8 The All New — VinFast Bắc Giang</title>', false)
@@ -202,8 +230,8 @@ class SeoTest extends TestCase
 
         $this->get('/')->assertSee('<title>VinFast Bắc Giang – Giá lăn bánh, trả góp</title>', false);
         $this->get('/san-pham')
-            ->assertSee('<title>Giá xe VinFast Bắc Giang</title>', false)
-            ->assertSee('<meta name="description" content="Bảng giá lăn bánh các dòng xe VinFast.">', false);
+            ->assertSee('<title>Giá xe VinFast Bắc Giang – Tháng 12</title>', false)
+            ->assertSee('<meta name="description" content="Giá tháng 12/2026: Bảng giá lăn bánh các dòng xe VinFast.">', false);
     }
 
     public function test_chua_khai_thi_tieu_de_trang_chu_la_ten_website(): void
@@ -211,6 +239,10 @@ class SeoTest extends TestCase
         Setting::put('site_name', 'VinFast Bắc Giang');
 
         $this->get('/')->assertSee('<title>VinFast Bắc Giang</title>', false);
+        $this->get('/san-pham')->assertSee('<title>Giá xe VinFast Bắc Giang Tháng 12 – Bảng giá lăn bánh</title>', false);
+
+        // Tắt tính năng tháng thì /san-pham lùi về nhãn danh sách như trước.
+        config(['catalog.features.monthly_offer' => false]);
         $this->get('/san-pham')->assertSee('<title>'.catalog_label('product.plural').'</title>', false);
     }
 
@@ -268,16 +300,17 @@ class SeoTest extends TestCase
             ],
         ]);
 
+        // og/twitter lấy đúng title + description của trang (đã kèm tháng).
         $this->get('/san-pham/rz-450e')
             ->assertOk()
             ->assertSee('<meta property="og:type" content="product">', false)
-            ->assertSee('<meta property="og:title" content="Lexus RZ 450e thuần điện">', false)
-            ->assertSee('<meta property="og:description" content="Khám phá mẫu SUV điện Lexus RZ 450e.">', false)
+            ->assertSee('<meta property="og:title" content="Lexus RZ 450e thuần điện – Tháng 12">', false)
+            ->assertSee('<meta property="og:description" content="Giá tháng 12/2026: Khám phá mẫu SUV điện Lexus RZ 450e.">', false)
             ->assertSee('<meta property="og:url" content="https://lexus.vn/san-pham/rz-450e">', false)
             ->assertSee('<meta property="og:image" content="https://lexus.vn/storage/catalog/rz-450e.webp">', false)
             ->assertSee('<meta name="twitter:card" content="summary_large_image">', false)
-            ->assertSee('<meta name="twitter:title" content="Lexus RZ 450e thuần điện">', false)
-            ->assertSee('<meta name="twitter:description" content="Khám phá mẫu SUV điện Lexus RZ 450e.">', false)
+            ->assertSee('<meta name="twitter:title" content="Lexus RZ 450e thuần điện – Tháng 12">', false)
+            ->assertSee('<meta name="twitter:description" content="Giá tháng 12/2026: Khám phá mẫu SUV điện Lexus RZ 450e.">', false)
             ->assertSee('<meta name="twitter:image" content="https://lexus.vn/storage/catalog/rz-450e.webp">', false);
     }
 
