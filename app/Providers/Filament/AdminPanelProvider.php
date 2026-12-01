@@ -4,6 +4,7 @@ namespace App\Providers\Filament;
 
 use App\Filament\Pages\ManageMonthlyOffers;
 use App\Filament\Pages\ManageSettings;
+use App\Filament\Widgets\MonthlyReminderWidget;
 use App\Filament\Resources\Banners\BannerResource;
 use App\Filament\Resources\Categories\CategoryResource;
 use App\Filament\Resources\ContactClicks\ContactClickResource;
@@ -74,6 +75,7 @@ class AdminPanelProvider extends PanelProvider
                 ManageMonthlyOffers::class,
             ])
             ->widgets([
+                MonthlyReminderWidget::class,
                 AccountWidget::class,
             ])
             ->middleware([

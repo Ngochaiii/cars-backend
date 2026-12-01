@@ -191,6 +191,52 @@ class MonthlyOffer
             ->all();
     }
 
+    /** Số ngày đầu tháng còn nhắc sửa chữ tháng trong quảng cáo. */
+    public const REMIND_FIRST_DAYS = 3;
+
+    /** Ưu đãi hết hạn trong chừng này ngày tới thì nhắc. */
+    public const REMIND_EXPIRING_DAYS = 3;
+
+    /**
+     * Việc người bán cần làm, cho widget trên Dashboard:
+     *  - 3 ngày đầu tháng: website đã tự đổi tháng, quảng cáo thì chưa;
+     *  - ưu đãi đang chạy sắp hết hạn trong 3 ngày.
+     * Rỗng = không có gì cần nhắc, widget ẩn hẳn.
+     *
+     * @return array<int, array{type: string, text: string}>
+     */
+    public static function reminders(): array
+    {
+        if (! Catalog::feature('monthly_offer')) {
+            return [];
+        }
+
+        $now = static::now();
+        $items = [];
+
+        if ($now->day <= static::REMIND_FIRST_DAYS) {
+            $previous = 'Tháng '.$now->copy()->subMonthNoOverflow()->month;
+
+            $items[] = [
+                'type' => 'month',
+                'text' => 'Đã sang '.static::short().': kiểm tra quảng cáo Google Ads còn ghi "'.$previous.'" và nhập ưu đãi tháng mới.',
+            ];
+        }
+
+        $limit = $now->copy()->addDays(static::REMIND_EXPIRING_DAYS)->endOfDay();
+
+        foreach (static::all() as $offer) {
+            if (static::isActive($offer) && $offer['ends_on']->lte($limit)) {
+                $items[] = [
+                    'type' => 'expiring',
+                    'text' => $offer['text'].': hết hạn '.static::until($offer['ends_on']),
+                ];
+            }
+        }
+
+        return $items;
+    }
+
     /** "31/12", hoặc "10/02/2029" khi khác năm hiện tại. */
     public static function until(Carbon $date): string
     {

@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Filament\Pages\ManageMonthlyOffers;
+use App\Filament\Widgets\MonthlyReminderWidget;
+use App\Support\MonthlyOffer;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\Setting;
@@ -212,6 +214,58 @@ class MonthlyOfferPageTest extends TestCase
             ['starts_on' => '2026-12-15', 'ends_on' => '2026-12-31', 'active' => true],
             ManageMonthlyOffers::defaultRow()
         );
+    }
+
+    // --- US3: widget nhắc việc trên Dashboard (contracts/admin-offers.md → Widget) ---
+
+    public function test_dau_thang_nhac_kiem_tra_chu_thang_trong_quang_cao(): void
+    {
+        $this->actingAs(User::create(['name' => 'Admin', 'email' => 'admin@test.local', 'password' => 'x']));
+        Carbon::setTestNow(Carbon::parse('2026-12-02 08:00', 'Asia/Ho_Chi_Minh'));
+
+        $this->assertTrue(MonthlyReminderWidget::canView());
+
+        Livewire::test(MonthlyReminderWidget::class)
+            ->assertSee('Đã sang Tháng 12')
+            ->assertSee('Tháng 11')
+            ->assertSee('/admin/uu-dai-thang', false);
+    }
+
+    public function test_nhac_uu_dai_sap_het_han_trong_3_ngay(): void
+    {
+        $this->actingAs(User::create(['name' => 'Admin', 'email' => 'admin@test.local', 'password' => 'x']));
+        $this->offers([
+            ['text' => 'Giảm 9% Limo Green', 'ends_on' => '2026-12-17'],
+            ['text' => 'Còn xa mới hết', 'ends_on' => '2026-12-31'],
+            ['text' => 'Đã tắt', 'ends_on' => '2026-12-16', 'active' => false],
+            ['text' => 'Đã hết hạn', 'ends_on' => '2026-12-14'],
+        ]);
+
+        $this->assertTrue(MonthlyReminderWidget::canView());
+
+        Livewire::test(MonthlyReminderWidget::class)
+            ->assertSee('Giảm 9% Limo Green: hết hạn 17/12')
+            ->assertDontSee('Còn xa mới hết')
+            ->assertDontSee('Đã tắt')
+            ->assertDontSee('Đã hết hạn')
+            ->assertDontSee('Đã sang Tháng');
+    }
+
+    public function test_khong_co_gi_can_nhac_thi_widget_an(): void
+    {
+        $this->actingAs(User::create(['name' => 'Admin', 'email' => 'admin@test.local', 'password' => 'x']));
+        $this->offers([['text' => 'Còn xa mới hết', 'ends_on' => '2026-12-31']]);
+
+        $this->assertSame([], MonthlyOffer::reminders());
+        $this->assertFalse(MonthlyReminderWidget::canView());
+    }
+
+    public function test_ngay_dau_thang_1_nhac_dung_thang_truoc_la_thang_12(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2027-01-01 00:05', 'Asia/Ho_Chi_Minh'));
+
+        $this->assertStringContainsString('Đã sang Tháng 1', MonthlyOffer::reminders()[0]['text']);
+        $this->assertStringContainsString('"Tháng 12"', MonthlyOffer::reminders()[0]['text']);
     }
 
     protected function offers(array $rows): void
