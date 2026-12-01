@@ -59,12 +59,32 @@ rút ra từ khóa chính, ý định tìm kiếm, câu hỏi người đọc v�
 nghĩ `low` (`GEMINI_RESEARCH_THINKING`) vì chỉ rút trích có cấu trúc — để mặc định thì model
 3.x có thể suy nghĩ quá 75 giây và bị cắt kết nối.
 
-Bước lỗi được thử tối đa 4 lần, cách nhau 30/120/300 giây, mỗi lần đổi sang model kế tiếp
-trong `GEMINI_MODEL` + `GEMINI_FALLBACK_MODELS`. Lỗi cấu hình 400 hoặc quyền 401/403 dừng ngay.
-Mỗi lần gọi API tối đa 75 giây. Hết lượt hoặc worker ngắt quá lâu thì yêu cầu chuyển *Tạm dừng*;
+Bước lỗi được thử tối đa 8 lần, cách nhau 20/45/90/180/300/420/600 giây (tổng khoảng 28 phút),
+mỗi lần đổi sang model kế tiếp trong `GEMINI_MODEL` + `GEMINI_FALLBACK_MODELS`. Lỗi cấu hình 400
+hoặc quyền 401/403 dừng ngay. Bước viết chờ tối đa 75 giây mỗi lần gọi; bước nghiên cứu chỉ chờ
+30 giây (`GEMINI_RESEARCH_TIMEOUT`) vì gọi thành công chỉ mất vài giây — chờ lâu hơn là để một
+kết nối đã treo nuốt trọn một lượt thử. Hết lượt hoặc worker ngắt quá lâu thì yêu cầu chuyển *Tạm dừng*;
 mở bài và bấm **Thử lại từ bước đã lưu** trong khối *Trợ lý viết bài SEO / GEO*.
 
 Mỗi biên tập viên chỉ có một yêu cầu đang chạy — bấm nhiều lần không tạo thêm bài hay thêm chi phí.
+
+### Khi Gemini từ chối hàng loạt
+
+Có những đợt phía Google trả 503 "high demand" hoặc treo kết nối trên **mọi** model flash, kể cả
+với yêu cầu nhỏ nhất. Đo ngày 01/12/2026: chỉ 2/20 lời gọi thành công. Lúc đó không phải lỗi tiêu
+đề, không phải lỗi API key và không phải lỗi code — tài liệu của Google chỉ khuyên thử lại theo
+cấp số nhân, và tài liệu **không** nói bật billing thì hết 503. Hệ thống vẫn tự thử lại trong
+khoảng 28 phút; hết lượt thì yêu cầu chuyển *Tạm dừng*, mở bài và bấm **Thử lại từ bước đã lưu**.
+
+Cách tự kiểm tra nhanh trên máy chủ:
+
+```sh
+curl -s -H "x-goog-api-key: $GEMINI_API_KEY" -H 'Content-Type: application/json' \
+  -d '{"contents":[{"parts":[{"text":"ok"}]}],"generationConfig":{"maxOutputTokens":5}}' \
+  "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent"
+```
+
+Trả về 503 `UNAVAILABLE` nghĩa là phía Google đang quá tải, chờ rồi thử lại.
 
 ### Khi các model flash mới quá tải
 

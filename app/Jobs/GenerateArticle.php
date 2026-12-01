@@ -15,7 +15,13 @@ class GenerateArticle implements ShouldQueue
 {
     use Queueable;
 
-    public int $tries = 20;
+    /** Số lượt hỏng liên tiếp trước khi chuyển sang trạng thái tạm dừng. */
+    private const MAX_FAILURES = 8;
+
+    /** Giãn cách giữa các lượt, tính bằng giây. */
+    private const BACKOFF = [20, 45, 90, 180, 300, 420, 600];
+
+    public int $tries = 40;
 
     public int $timeout = 110;
 
@@ -45,8 +51,11 @@ class GenerateArticle implements ShouldQueue
             }
         } catch (Throwable $exception) {
             $failures = $generation->failures + 1;
-            $terminal = $failures >= 4 || in_array((int) $exception->getCode(), [400, 401, 403], true);
-            $delay = [30, 120, 300][$failures - 1] ?? 300;
+            // Google có những đợt từ chối kéo dài hàng chục phút (503 "high
+            // demand" lẫn kết nối treo) và chính tài liệu của họ khuyên thử lại
+            // theo cấp số nhân. Bỏ cuộc sau 4 lượt là quá sớm.
+            $terminal = $failures >= self::MAX_FAILURES || in_array((int) $exception->getCode(), [400, 401, 403], true);
+            $delay = self::BACKOFF[$failures - 1] ?? self::BACKOFF[count(self::BACKOFF) - 1];
             // API keys and raw request payloads must never be persisted in user-facing errors.
             $message = str_replace((string) config('services.gemini.key'), '[redacted]', $exception->getMessage());
             if ($exception instanceof ConnectionException) {

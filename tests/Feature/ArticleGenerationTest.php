@@ -109,7 +109,7 @@ class ArticleGenerationTest extends TestCase
     {
         Http::fake(fn () => throw new ConnectionException('cURL error 28: timeout test-key'));
         $generation = $this->generation();
-        foreach ([30, 120, 300, null] as $delay) {
+        foreach ([20, 45, 90, 180, 300, 420, 600, null] as $delay) {
             $job = (new GenerateArticle($generation->id, 1))->withFakeQueueInteractions();
             $job->handle(app(ArticlePipeline::class));
             if ($delay !== null) {
@@ -120,8 +120,53 @@ class ArticleGenerationTest extends TestCase
         }
         $generation->refresh();
         $this->assertSame('failed', $generation->status);
-        $this->assertSame(4, $generation->failures);
+        $this->assertSame(8, $generation->failures);
         $this->assertStringNotContainsString('test-key', $generation->last_error);
+    }
+
+    public function test_buoc_nghien_cuu_cho_phan_hoi_ngan_hon_buoc_viet(): void
+    {
+        // Gọi nghiên cứu thành công chỉ mất vài giây; chờ 75 giây như bước viết
+        // là đốt sạch một lượt thử vào một kết nối đã treo.
+        $timeouts = [];
+        Http::fake(function ($request, array $options) use (&$timeouts) {
+            $timeouts[] = $options['timeout'] ?? null;
+
+            return Http::response(['error' => ['message' => 'Overloaded']], 503);
+        });
+
+        $research = $this->generation();
+        try {
+            app(ArticlePipeline::class)->advance($research);
+        } catch (\RuntimeException) {
+        }
+
+        $writing = $this->generation(['stage' => 'writing', 'research' => ['brief' => ['keyword' => 'xe điện']]]);
+        try {
+            app(ArticlePipeline::class)->advance($writing);
+        } catch (\RuntimeException) {
+        }
+
+        $this->assertSame(30, $timeouts[0], 'Bước nghiên cứu phải bỏ cuộc sớm.');
+        $this->assertSame(75, end($timeouts), 'Bước viết vẫn cần thời gian dài hơn.');
+    }
+
+    public function test_kien_nhan_hon_khi_gemini_qua_tai_keo_dai(): void
+    {
+        Http::fake(fn () => throw new ConnectionException('cURL error 28: timeout'));
+        $generation = $this->generation();
+
+        // Google khuyến nghị backoff theo cấp số nhân; bỏ cuộc sau 4 lượt là quá
+        // sớm khi tỉ lệ hỏng phía họ lên tới 90%.
+        foreach ([20, 45, 90, 180, 300, 420, 600, null] as $delay) {
+            $job = (new GenerateArticle($generation->id, 1))->withFakeQueueInteractions();
+            $job->handle(app(ArticlePipeline::class));
+            $delay === null ? $job->assertNotReleased() : $job->assertReleased($delay);
+        }
+
+        $generation->refresh();
+        $this->assertSame('failed', $generation->status);
+        $this->assertSame(8, $generation->failures);
     }
 
     public function test_overload_uses_fallback_on_next_attempt(): void

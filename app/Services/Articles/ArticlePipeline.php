@@ -113,7 +113,11 @@ class ArticlePipeline
         if ($search) {
             $payload['tools'] = [['googleSearch' => (object) []]];
         }
-        $response = Http::connectTimeout(10)->timeout(75)->acceptJson()->withHeaders(['x-goog-api-key' => $key])
+        // Lời gọi nghiên cứu chạy xong trong vài giây khi Gemini khỏe. Chờ tới
+        // 75 giây như bước viết chỉ làm một kết nối đã treo nuốt trọn một lượt
+        // thử — đúng kiểu hỏng gặp phải khi phía Google quá tải.
+        $timeout = max(10, (int) config('services.gemini.research_timeout', 30));
+        $response = Http::connectTimeout(10)->timeout($timeout)->acceptJson()->withHeaders(['x-goog-api-key' => $key])
             ->post('https://generativelanguage.googleapis.com/v1beta/models/'.$model.':generateContent', $payload);
         if (! $response->successful()) {
             $status = $response->status();
