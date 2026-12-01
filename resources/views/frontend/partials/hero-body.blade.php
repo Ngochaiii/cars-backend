@@ -46,6 +46,21 @@
             </div>
         @endif
 
+        @php
+            // Ưu đãi người bán nhập ở admin "Ưu đãi tháng"; hết hạn là tự ẩn.
+            $heroOffers = $monthly ? \App\Support\MonthlyOffer::offersFor($product) : [];
+        @endphp
+        @if ($heroOffers)
+            <ul class="hero__offers" aria-label="Ưu đãi đang áp dụng">
+                @foreach ($heroOffers as $offer)
+                    <li class="hero__offer">
+                        <span>{{ $offer['text'] }}</span>
+                        <span class="hero__offer-until">đến {{ $offer['until'] }}</span>
+                    </li>
+                @endforeach
+            </ul>
+        @endif
+
         <div class="hero__cta-cluster">
             <div class="hero__actions">
                 @if (Route::has('booking'))

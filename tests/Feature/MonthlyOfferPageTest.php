@@ -2,10 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Filament\Pages\ManageMonthlyOffers;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\Setting;
+use App\Models\User;
 use Illuminate\Support\Carbon;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 /**
@@ -118,6 +121,107 @@ class MonthlyOfferPageTest extends TestCase
             ->assertSee('<title>Giá VF 5 Plus</title>', false)
             ->assertSee('Giá khởi điểm')
             ->assertDontSee('Tháng 12');
+    }
+
+    // --- US2: ưu đãi tháng trên trang xe ---
+
+    public function test_chip_uu_dai_chi_hien_o_dung_xe_va_trong_mo_ta(): void
+    {
+        $limo = $this->car(['name' => 'Limo Green', 'slug' => 'limo-green', 'seo' => ['description' => 'Limo Green 7 chỗ.']]);
+        $this->car();
+        $this->offers([['text' => 'Giảm 9%, còn từ 636 triệu', 'product_ids' => [$limo->id]]]);
+
+        $this->get('/san-pham/limo-green')
+            ->assertOk()
+            ->assertSee('Giảm 9%, còn từ 636 triệu')
+            ->assertSee('đến 31/12')
+            ->assertSee('<meta name="description" content="Giá tháng 12/2026: Limo Green 7 chỗ. Ưu đãi: Giảm 9%, còn từ 636 triệu.">', false);
+
+        $this->get('/san-pham/vf-5-plus')
+            ->assertOk()
+            ->assertDontSee('Giảm 9%')
+            ->assertDontSee('hero__offers', false);
+    }
+
+    public function test_het_han_thi_khong_con_chip_va_khong_de_khoi_trong(): void
+    {
+        $this->car();
+        $this->offers([['text' => 'Miễn phí sạc', 'ends_on' => '2026-12-14']]);
+
+        $this->get('/san-pham/vf-5-plus')
+            ->assertOk()
+            ->assertDontSee('Miễn phí sạc')
+            ->assertDontSee('hero__offers', false)
+            ->assertDontSee('Ưu đãi:');
+    }
+
+    // --- US2: trang admin "Ưu đãi tháng" (contracts/admin-offers.md) ---
+
+    public function test_admin_luu_duoc_uu_dai_hop_le(): void
+    {
+        $this->actingAs(User::create(['name' => 'Admin', 'email' => 'admin@test.local', 'password' => 'x']));
+        $limo = $this->car(['name' => 'Limo Green', 'slug' => 'limo-green']);
+
+        Livewire::test(ManageMonthlyOffers::class)
+            ->assertSuccessful()
+            ->fillForm(['offers' => [[
+                'text' => 'Giảm 9%, còn từ 636 triệu',
+                'starts_on' => '2026-12-01',
+                'ends_on' => '2026-12-31',
+                'product_ids' => [$limo->id],
+                'active' => true,
+            ]]])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $saved = Setting::query()->find('monthly_offers')?->value;
+
+        $this->assertCount(1, $saved);
+        $this->assertSame('Giảm 9%, còn từ 636 triệu', $saved[0]['text']);
+        $this->assertSame('2026-12-31', $saved[0]['ends_on']);
+        $this->assertEquals([$limo->id], $saved[0]['product_ids']);
+        $this->assertTrue($saved[0]['active']);
+    }
+
+    public function test_admin_tu_choi_ngay_ket_thuc_truoc_ngay_bat_dau_va_noi_dung_qua_ngan(): void
+    {
+        $this->actingAs(User::create(['name' => 'Admin', 'email' => 'admin@test.local', 'password' => 'x']));
+        $this->offers([['text' => 'Ưu đãi cũ']]);
+
+        $component = Livewire::test(ManageMonthlyOffers::class)
+            ->fillForm(['offers' => [[
+                'text' => 'Ab',
+                'starts_on' => '2026-12-20',
+                'ends_on' => '2026-12-10',
+                'product_ids' => [],
+                'active' => true,
+            ]]])
+            ->call('save');
+
+        $errors = array_keys($component->errors()->toArray());
+        $this->assertNotEmpty(array_filter($errors, fn ($k) => str_ends_with($k, '.text')));
+        $this->assertNotEmpty(array_filter($errors, fn ($k) => str_ends_with($k, '.ends_on')));
+        $this->assertSame('Ưu đãi cũ', Setting::query()->find('monthly_offers')->value[0]['text']);
+    }
+
+    public function test_admin_them_dong_moi_mac_dinh_hom_nay_den_cuoi_thang(): void
+    {
+        $this->actingAs(User::create(['name' => 'Admin', 'email' => 'admin@test.local', 'password' => 'x']));
+
+        $this->assertSame(
+            ['starts_on' => '2026-12-15', 'ends_on' => '2026-12-31', 'active' => true],
+            ManageMonthlyOffers::defaultRow()
+        );
+    }
+
+    protected function offers(array $rows): void
+    {
+        Setting::put('monthly_offers', array_map(fn (array $row) => $row + [
+            'starts_on' => '2026-12-01',
+            'ends_on' => '2026-12-31',
+            'product_ids' => [],
+            'active' => true,
+        ], $rows), 'offers');
     }
 
     protected function car(array $attributes = []): Product

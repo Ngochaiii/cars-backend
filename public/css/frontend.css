@@ -476,6 +476,14 @@ b, strong { font-weight: 700; }
 .hero__price-label { font-size: var(--fs-md); color: rgba(255, 255, 255, .75); }
 .hero__price-now { font-size: var(--fs-h2); font-weight: 700; color: #fff; }
 .hero__price-was { font-size: var(--fs-md); color: rgba(255, 255, 255, .5); text-decoration: line-through; }
+
+/* Ưu đãi tháng (admin "Ưu đãi tháng") — chip ngay dưới giá, tự ẩn khi hết hạn.
+   Ăn bớt khoảng cách dưới .hero__price để chip đọc liền với con số giá. */
+.hero__offers { list-style: none; display: flex; flex-wrap: wrap; gap: var(--s-2); margin: calc(var(--s-3) * -1) 0 var(--s-7); padding: 0; }
+.hero__offer { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: var(--s-1) var(--s-2); max-width: 100%; padding: var(--s-1) var(--s-3); border: 1px solid currentColor; border-radius: 999px; font-size: var(--fs-sm); font-weight: 600; color: #fff; }
+.hero__offer-until { font-weight: 400; opacity: .75; }
+.hero--plain .hero__offer,
+.hero-caption .hero__offer { color: var(--accent); }
 .hero--plain .hero__price-label { color: var(--muted); }
 .hero--plain .hero__price-now { color: var(--ink); }
 

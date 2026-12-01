@@ -103,8 +103,98 @@ class MonthlyOffer
         }
 
         return static::describe(
-            data_get($product->seo, 'description') ?: $product->tagline ?: $intro ?: null
+            data_get($product->seo, 'description') ?: $product->tagline ?: $intro ?: null,
+            static::offersFor($product),
         );
+    }
+
+    /** Khoá trong bảng settings — trang admin "Ưu đãi tháng" ghi vào đây. */
+    public const SETTING = 'monthly_offers';
+
+    /**
+     * Mọi ưu đãi người bán đã nhập, đã chuẩn hoá. Dòng hỏng (thiếu nội dung,
+     * ngày không đọc được) bị bỏ qua thay vì làm vỡ trang xe.
+     *
+     * @return array<int, array{text: string, starts_on: Carbon, ends_on: Carbon, product_ids: array<int, int>, active: bool}>
+     */
+    public static function all(): array
+    {
+        $rows = catalog_setting(static::SETTING, []);
+        $offers = [];
+
+        foreach (is_array($rows) ? $rows : [] as $row) {
+            if (! is_array($row) || blank($text = trim((string) ($row['text'] ?? '')))) {
+                continue;
+            }
+
+            try {
+                $starts = Carbon::createFromFormat('!Y-m-d', (string) ($row['starts_on'] ?? ''), static::tz());
+                $ends = Carbon::createFromFormat('!Y-m-d', (string) ($row['ends_on'] ?? ''), static::tz());
+            } catch (\Throwable) {
+                continue;
+            }
+
+            if (! $starts || ! $ends) {
+                continue;
+            }
+
+            $offers[] = [
+                'text' => $text,
+                'starts_on' => $starts->startOfDay(),
+                'ends_on' => $ends->endOfDay(),
+                'product_ids' => array_values(array_map('intval', array_filter((array) ($row['product_ids'] ?? []), 'is_numeric'))),
+                'active' => (bool) ($row['active'] ?? true),
+            ];
+        }
+
+        return $offers;
+    }
+
+    /** Còn hiệu lực: đang bật và hôm nay nằm trong [từ ngày, hết ngày kết thúc]. */
+    public static function isActive(array $offer): bool
+    {
+        $now = static::now();
+
+        return $offer['active'] && $now->gte($offer['starts_on']) && $now->lte($offer['ends_on']);
+    }
+
+    /**
+     * Ưu đãi hiện ở một xe: tối đa 1 riêng (gán đúng xe này) đứng trước và
+     * 1 chung (không gán xe nào). Nhiều cái cùng loại thì cái sắp hết hạn
+     * thắng — khách cần biết cái gấp nhất.
+     *
+     * @return array<int, array{text: string, ends_on: string, until: string}>
+     */
+    public static function offersFor(Product $product): array
+    {
+        if (! static::appliesTo($product)) {
+            return [];
+        }
+
+        $active = collect(static::all())->filter(fn (array $o) => static::isActive($o));
+
+        $pick = fn ($list) => $list
+            ->sortBy(fn (array $o, int $i) => [$o['ends_on']->timestamp, $i])
+            ->first();
+
+        $own = $pick($active->filter(fn (array $o) => in_array((int) $product->getKey(), $o['product_ids'], true)));
+        $shared = $pick($active->filter(fn (array $o) => $o['product_ids'] === []));
+
+        return collect([$own, $shared])
+            ->filter()
+            ->map(fn (array $o) => [
+                'text' => $o['text'],
+                'ends_on' => $o['ends_on']->toDateString(),
+                'until' => static::until($o['ends_on']),
+            ])
+            ->values()
+            ->all();
+    }
+
+    /** "31/12", hoặc "10/02/2029" khi khác năm hiện tại. */
+    public static function until(Carbon $date): string
+    {
+        return $date->year === static::now()->year ? $date->format('d/m') : $date->format('d/m/Y');
     }
 
     /** <title> trang /san-pham: cùng quy tắc với xe, nguồn là Cài đặt. */
@@ -143,7 +233,10 @@ class MonthlyOffer
         return mb_strlen($suffixed) <= static::TITLE_MAX ? $suffixed : $title;
     }
 
-    protected static function describe(?string $source): ?string
+    /**
+     * @param  array<int, array{text: string}>  $offers
+     */
+    protected static function describe(?string $source, array $offers = []): ?string
     {
         if ($source === null) {
             return null;
@@ -152,6 +245,16 @@ class MonthlyOffer
         $text = preg_match('/\{thang\}/iu', $source)
             ? static::fill($source)
             : 'Giá '.static::long().': '.$source;
+
+        // Ưu đãi chỉ nối khi vừa trọn — thà không nhắc còn hơn cắt cụt giữa
+        // con số giá.
+        if ($offers !== []) {
+            $withOffer = rtrim(trim($text), '.').'. Ưu đãi: '.rtrim($offers[0]['text'], '.').'.';
+
+            if (mb_strlen($withOffer) <= static::DESCRIPTION_MAX) {
+                return $withOffer;
+            }
+        }
 
         return static::cut($text, static::DESCRIPTION_MAX);
     }
@@ -181,6 +284,11 @@ class MonthlyOffer
      */
     protected static function now(): Carbon
     {
-        return Carbon::now()->setTimezone(config('app.timezone', 'Asia/Ho_Chi_Minh'));
+        return Carbon::now()->setTimezone(static::tz());
+    }
+
+    protected static function tz(): string
+    {
+        return config('app.timezone', 'Asia/Ho_Chi_Minh');
     }
 }

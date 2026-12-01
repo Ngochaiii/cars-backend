@@ -2,6 +2,7 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Pages\ManageMonthlyOffers;
 use App\Filament\Pages\ManageSettings;
 use App\Filament\Resources\Banners\BannerResource;
 use App\Filament\Resources\Categories\CategoryResource;
@@ -70,6 +71,7 @@ class AdminPanelProvider extends PanelProvider
             ->pages([
                 Dashboard::class,
                 ManageSettings::class,
+                ManageMonthlyOffers::class,
             ])
             ->widgets([
                 AccountWidget::class,
