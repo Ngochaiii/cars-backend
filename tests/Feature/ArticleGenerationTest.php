@@ -182,6 +182,57 @@ class ArticleGenerationTest extends TestCase
         $this->assertSame('retrying', $generation->fresh()->status);
     }
 
+    private function dailyQuotaResponse(): array
+    {
+        return ['error' => [
+            'code' => 429,
+            'status' => 'RESOURCE_EXHAUSTED',
+            'message' => 'You exceeded your current quota.',
+            'details' => [
+                ['@type' => 'type.googleapis.com/google.rpc.QuotaFailure', 'violations' => [[
+                    'quotaId' => 'GenerateRequestsPerDayPerProjectPerModel-FreeTier',
+                    'quotaValue' => '20',
+                ]]],
+                ['@type' => 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay' => '79305s'],
+            ],
+        ]];
+    }
+
+    public function test_het_han_muc_ngay_thi_bao_gio_hoi_chu_khong_thu_lai_mo(): void
+    {
+        config(['services.gemini.fallback_models' => ['gemini-3.7-flash']]);
+        Http::fake(['*' => Http::response($this->dailyQuotaResponse(), 429)]);
+        $generation = $this->generation();
+
+        // Hai model trong cấu hình: thử hết cả hai rồi phải dừng, không grind
+        // tiếp 6 lượt nữa vì hạn mức ngày không hồi trong vài phút.
+        foreach ([true, false] as $conRelease) {
+            $job = (new GenerateArticle($generation->id, 1))->withFakeQueueInteractions();
+            $job->handle(app(ArticlePipeline::class));
+            $conRelease ? $job->assertReleased() : $job->assertNotReleased();
+        }
+
+        $generation->refresh();
+        $this->assertSame('failed', $generation->status);
+        $this->assertStringContainsString('hạn mức ngày', $generation->last_error);
+        $this->assertStringContainsString(now()->addSeconds(79305)->timezone('Asia/Ho_Chi_Minh')->format('H:i'), $generation->last_error);
+    }
+
+    public function test_mot_model_het_han_muc_van_doi_sang_model_khac(): void
+    {
+        config(['services.gemini.fallback_models' => ['gemini-3.7-flash']]);
+        Http::fakeSequence()
+            ->push($this->dailyQuotaResponse(), 429)
+            ->push(['candidates' => [['content' => ['parts' => [['text' => json_encode(['keyword' => 'xe điện', 'intent' => 'information', 'intent_analysis' => 'Tìm hiểu', 'outline' => ['A', 'B', 'C'], 'evidence_notes' => '', 'related_keywords' => [], 'reader_questions' => [], 'missing_information' => []])]]]]]]);
+        $generation = $this->generation();
+
+        foreach ([1, 2] as $lan) {
+            (new GenerateArticle($generation->id, 1))->withFakeQueueInteractions()->handle(app(ArticlePipeline::class));
+        }
+
+        $this->assertSame('writing', $generation->fresh()->stage);
+    }
+
     public function test_auth_error_stops_without_retries(): void
     {
         Http::fake(['*' => Http::response([], 403)]);

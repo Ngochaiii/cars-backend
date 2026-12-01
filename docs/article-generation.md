@@ -99,8 +99,14 @@ GEMINI_MODEL=gemini-3.6-flash
 GEMINI_FALLBACK_MODELS=gemini-3.8-flash,gemini-3.7-flash,gemini-3.5-flash
 ```
 
-Gói API miễn phí giới hạn **20 request/ngày cho mỗi model**; một bài tốn 2 request (nghiên cứu
-và viết). Hết hạn mức thì yêu cầu báo 429 và model đó bị loại khỏi các lượt sau.
+Gói API miễn phí giới hạn **20 request/ngày cho mỗi model** (`GenerateRequestsPerDayPerProjectPerModel-FreeTier`);
+một bài tốn 2 request (nghiên cứu và viết), và mỗi lượt thử lại cũng tốn một request. Hạn mức tính
+theo **dự án**, không theo API key, và làm mới lúc 00:00 giờ Thái Bình Dương — tức **15:00 giờ Việt Nam**
+(14:00 vào mùa hè Mỹ).
+
+Khi chạm hạn mức ngày, hệ thống thử hết các model đã cấu hình rồi **dừng hẳn** và ghi rõ giờ hạn
+mức làm mới, thay vì thử lại suốt 28 phút vô ích. Hạn mức theo phút thì vẫn thử lại bình thường.
+Muốn viết nhiều hơn thì bật Billing trong Google AI Studio để lên mức hạn ngạch cao hơn.
 
 ## Nguồn và chất lượng
 

@@ -5,6 +5,7 @@ namespace App\Services\Articles;
 use App\Models\ArticleGeneration;
 use App\Services\GeminiArticleWriter;
 use App\Support\Url;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Validator;
 use RuntimeException;
@@ -54,6 +55,27 @@ class ArticlePipeline
         } finally {
             config(['services.gemini' => $original]);
         }
+    }
+
+    /**
+     * Google trả chi tiết 429 kèm quotaId và retryDelay. Chỉ hạn mức theo NGÀY
+     * mới đáng dừng hẳn; hạn mức theo phút vài chục giây nữa là hồi.
+     *
+     * @param  array<int, array<string, mixed>>  $details
+     */
+    private function dailyQuota(array $details): ?Carbon
+    {
+        $perDay = collect($details)
+            ->flatMap(fn (array $detail): array => $detail['violations'] ?? [])
+            ->contains(fn (array $violation): bool => str_contains((string) ($violation['quotaId'] ?? ''), 'PerDay'));
+
+        if (! $perDay) {
+            return null;
+        }
+
+        $delay = collect($details)->pluck('retryDelay')->filter()->first();
+
+        return now()->addSeconds(max(60, (int) rtrim((string) $delay, 's')));
     }
 
     private function research(array $input, string $model): array
@@ -121,6 +143,10 @@ class ArticlePipeline
             ->post('https://generativelanguage.googleapis.com/v1beta/models/'.$model.':generateContent', $payload);
         if (! $response->successful()) {
             $status = $response->status();
+            if ($status === 429 && ($quota = $this->dailyQuota($response->json('error.details', []))) !== null) {
+                throw new DailyQuotaException($model, $quota);
+            }
+
             $message = match ($status) {
                 429 => 'Gemini chạm hạn mức API. Kiểm tra hạn mức trong Google AI Studio.',
                 401, 403 => 'Gemini từ chối quyền truy cập. Kiểm tra API key và quyền dùng Google Search.',
