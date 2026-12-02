@@ -199,7 +199,40 @@ class ArticleGenerationTest extends TestCase
         }
 
         $this->assertSame(30, $timeouts[0], 'Bước nghiên cứu phải bỏ cuộc sớm.');
-        $this->assertSame(75, end($timeouts), 'Bước viết vẫn cần thời gian dài hơn.');
+        $this->assertSame(100, end($timeouts), 'Bước viết vẫn cần thời gian dài hơn.');
+    }
+
+    public function test_thoi_gian_cho_goi_api_luon_nam_gon_trong_thoi_gian_cho_cua_job(): void
+    {
+        // Đặt nhầm GEMINI_TIMEOUT lớn hơn thời gian chờ của job thì worker giết
+        // job giữa chừng, lượt gọi mất trắng mà không ai biết vì sao.
+        config(['services.gemini.timeout' => 300]);
+        $timeouts = [];
+        Http::fake(function ($request, array $options) use (&$timeouts) {
+            $timeouts[] = $options['timeout'] ?? null;
+
+            return Http::response(['error' => ['message' => 'Overloaded']], 503);
+        });
+
+        $generation = $this->generation(['stage' => 'writing', 'research' => ['brief' => ['keyword' => 'xe điện']]]);
+        try {
+            app(ArticlePipeline::class)->advance($generation);
+        } catch (\RuntimeException) {
+        }
+
+        $job = new GenerateArticle($generation->id, 1);
+        $this->assertLessThan($job->timeout, end($timeouts), 'Lượt gọi API phải kết thúc trước khi worker giết job.');
+        $this->assertSame(100, end($timeouts));
+    }
+
+    public function test_job_cho_du_lau_cho_mot_luot_viet_cham(): void
+    {
+        $job = new GenerateArticle(1, 1);
+
+        // Lượt viết thành công từng mất 66,6 giây; trần 100 giây cần job chờ
+        // lâu hơn thế, và retry_after của queue phải lâu hơn job.
+        $this->assertGreaterThanOrEqual(140, $job->timeout);
+        $this->assertGreaterThan($job->timeout, config('queue.connections.article_generation.retry_after'));
     }
 
     public function test_kien_nhan_hon_khi_gemini_qua_tai_keo_dai(): void

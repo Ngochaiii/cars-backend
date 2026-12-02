@@ -79,9 +79,23 @@ nghĩ `low` (`GEMINI_RESEARCH_THINKING`) vì chỉ rút trích có cấu trúc �
 
 Bước lỗi được thử tối đa 8 lần, cách nhau 20/45/90/180/300/420/600 giây (tổng khoảng 28 phút),
 mỗi lần đổi sang model kế tiếp trong `GEMINI_MODEL` + `GEMINI_FALLBACK_MODELS`. Lỗi cấu hình 400
-hoặc quyền 401/403 dừng ngay. Bước viết chờ tối đa 75 giây mỗi lần gọi; bước nghiên cứu chỉ chờ
-30 giây (`GEMINI_RESEARCH_TIMEOUT`) vì gọi thành công chỉ mất vài giây — chờ lâu hơn là để một
-kết nối đã treo nuốt trọn một lượt thử. Hết lượt hoặc worker ngắt quá lâu thì yêu cầu chuyển *Tạm dừng*;
+hoặc quyền 401/403 dừng ngay. Bước viết chờ tối đa 100 giây mỗi lần gọi
+(`GEMINI_TIMEOUT`, trần cứng 100 giây trong code); bước nghiên cứu chỉ chờ 30 giây
+(`GEMINI_RESEARCH_TIMEOUT`) vì gọi thành công chỉ mất vài giây — chờ lâu hơn là để một kết nối đã
+treo nuốt trọn một lượt thử.
+
+Chuỗi thời gian phải giữ đúng thứ tự, đổi một mắt là phải đổi cả chuỗi:
+
+| Mắt xích | Giá trị | Ở đâu |
+| --- | --- | --- |
+| Một lượt gọi Gemini | 100s | `GEMINI_TIMEOUT`, trần trong `ArticlePipeline` |
+| Timeout của job | 140s | `GenerateArticle::$timeout` **và** `--timeout` của worker |
+| Khoá chống chạy chồng | 170s | `WithoutOverlapping::expireAfter` |
+| `retry_after` của queue | 180s | `config/queue.php` |
+
+Lượt viết thành công đo được 20–67 giây, nên trần 75 giây cũ cắt oan phần đuôi và vẫn tốn một
+request. Nếu đổi `--timeout` của worker mà quên `GenerateArticle::$timeout` thì worker giết job
+giữa chừng, lượt gọi mất trắng. Hết lượt hoặc worker ngắt quá lâu thì yêu cầu chuyển *Tạm dừng*;
 mở bài và bấm **Thử lại từ bước đã lưu** trong khối *Trợ lý viết bài SEO / GEO*.
 
 Bấm lại **cùng một tiêu đề** khi yêu cầu đó đang chạy thì dùng lại yêu cầu cũ, không tạo bài trùng.

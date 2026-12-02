@@ -12,6 +12,9 @@ use RuntimeException;
 
 class ArticlePipeline
 {
+    /** Trần thời gian cho một lượt gọi Gemini, phải nhỏ hơn timeout của job. */
+    private const MAX_CALL_SECONDS = 100;
+
     public function __construct(
         private GeminiArticleWriter $writer,
         private ArticleReview $reviewer,
@@ -26,7 +29,10 @@ class ArticlePipeline
         ])));
         $model = $models[$generation->failures % count($models)];
         // Each queue attempt performs at most one remote call. The queue owns backoff.
-        config(['services.gemini.model' => $model, 'services.gemini.fallback_models' => [], 'services.gemini.retry_rounds' => 1, 'services.gemini.timeout' => 75]);
+        // Trần 100 giây: lượt viết thành công đo được 20–67 giây nên 75 giây cắt
+        // oan phần đuôi, mà vẫn phải kết thúc trước khi worker giết job (140s).
+        $timeout = min(self::MAX_CALL_SECONDS, max(30, (int) ($original['timeout'] ?? self::MAX_CALL_SECONDS)));
+        config(['services.gemini.model' => $model, 'services.gemini.fallback_models' => [], 'services.gemini.retry_rounds' => 1, 'services.gemini.timeout' => $timeout]);
         try {
             if ($generation->stage === 'research') {
                 // Chế độ gộp: bỏ hẳn lời gọi nghiên cứu, để chính lượt viết tự

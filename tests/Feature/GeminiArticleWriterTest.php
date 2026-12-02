@@ -143,7 +143,7 @@ class GeminiArticleWriterTest extends TestCase
         });
 
         foreach ([
-            'cURL error 28: Operation timed out' => 'quá thời gian chờ 90 giây',
+            'cURL error 28: Operation timed out' => 'quá thời gian chờ 100 giây',
             'cURL error 6: Could not resolve host' => 'không phân giải được tên miền',
             'cURL error 60: SSL certificate problem' => 'không xác thực được chứng chỉ HTTPS',
             'cURL error 7: Failed to connect' => 'kiểm tra kết nối mạng',

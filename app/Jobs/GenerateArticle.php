@@ -24,7 +24,7 @@ class GenerateArticle implements ShouldQueue
 
     public int $tries = 40;
 
-    public int $timeout = 110;
+    public int $timeout = 140;
 
     public bool $failOnTimeout = true;
 
@@ -35,7 +35,9 @@ class GenerateArticle implements ShouldQueue
 
     public function middleware(): array
     {
-        return [(new WithoutOverlapping('article-'.$this->generationId))->releaseAfter(15)->expireAfter(140)];
+        // Khoá phải sống lâu hơn một lượt chạy (140s) để job chết giữa chừng
+        // không khoá vĩnh viễn, nhưng ngắn hơn retry_after 180s của queue.
+        return [(new WithoutOverlapping('article-'.$this->generationId))->releaseAfter(15)->expireAfter(170)];
     }
 
     public function handle(ArticlePipeline $pipeline): void

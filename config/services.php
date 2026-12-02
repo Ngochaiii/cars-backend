@@ -36,7 +36,7 @@ return [
         // Gộp nghiên cứu vào luôn lượt viết: một bài một lời gọi API. Tắt đi thì
         // chạy hai bước, bài kỹ hơn nhưng dễ hỏng giữa chừng và tốn gấp đôi hạn mức.
         'single_call' => filter_var(env('GEMINI_SINGLE_CALL', true), FILTER_VALIDATE_BOOLEAN),
-        'timeout' => (int) env('GEMINI_TIMEOUT', 90),
+        'timeout' => (int) env('GEMINI_TIMEOUT', 100),
         'research_timeout' => (int) env('GEMINI_RESEARCH_TIMEOUT', 30),
         'max_output_tokens' => (int) env('GEMINI_MAX_OUTPUT_TOKENS', 12288),
         'google_search' => (bool) env('GEMINI_GOOGLE_SEARCH', false),
