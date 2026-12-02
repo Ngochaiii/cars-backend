@@ -52,6 +52,24 @@ Cố ý **không** để AI viết đoạn này trong từng bài: 50 bài sẽ 
 chi tiết về một người thật. Cũng **không** khai tư vấn viên là `author` trong JSON-LD — bài do AI
 viết, tác giả phải là đại lý.
 
+## Hai chế độ gọi API
+
+`GEMINI_SINGLE_CALL` quyết định một bài tốn mấy lời gọi:
+
+| | `true` (mặc định) | `false` |
+| --- | --- | --- |
+| Lời gọi mỗi bài | 1 | 2 (nghiên cứu + viết) |
+| Bài/ngày mỗi model | ~20 | ~10 |
+| Hỏng giữa chừng | chỉ một bước có thể hỏng | cả hai bước phải thành công |
+| Google Search grounding | không | có, nếu bật `GEMINI_GOOGLE_SEARCH` |
+| Độ dài đo được | ~1.150 từ | ~1.600 từ |
+
+Chế độ gộp để chính lượt viết tự rút từ khóa chính (trường `keyword` trong kết quả). Danh sách
+trang xe và bài đã đăng vẫn được dựng tại chỗ, không gọi mạng, nên khối kiểm tra vẫn soát được
+liên kết bịa. Đổi chế độ chỉ cần sửa `.env` rồi `php artisan optimize`, không phải deploy lại.
+
+Ngày Gemini chập chờn thì để `true`: một bài ra được vẫn hơn một bài kỹ hơn nhưng không bao giờ ra.
+
 ## Các bước chạy nền
 
 Ba bước lưu riêng: **nghiên cứu/dàn ý → viết → kiểm tra rồi điền vào bài**. Bước nghiên cứu tự

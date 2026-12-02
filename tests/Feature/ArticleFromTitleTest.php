@@ -173,6 +173,7 @@ class ArticleFromTitleTest extends TestCase
 
     public function test_gemini_tu_tim_tu_khoa_chinh_tu_tieu_de(): void
     {
+        config(['services.gemini.single_call' => false]);
         $generation = ArticleGeneration::create([
             'user_id' => $this->editor->id,
             'input' => ['title' => 'Đánh giá VinFast VF 3 cho gia đình nhỏ'],

@@ -29,7 +29,12 @@ class ArticlePipeline
         config(['services.gemini.model' => $model, 'services.gemini.fallback_models' => [], 'services.gemini.retry_rounds' => 1, 'services.gemini.timeout' => 75]);
         try {
             if ($generation->stage === 'research') {
-                $research = $this->research($generation->input, $model);
+                // Chế độ gộp: bỏ hẳn lời gọi nghiên cứu, để chính lượt viết tự
+                // rút từ khóa. Một bài chỉ còn một lời gọi nên vừa đỡ hỏng giữa
+                // chừng khi Gemini chập chờn, vừa dùng nửa hạn mức ngày.
+                $research = config('services.gemini.single_call')
+                    ? $this->localReference()
+                    : $this->research($generation->input, $model);
                 $generation->update(['research' => $research, 'stage' => 'writing', 'status' => 'queued', 'failures' => 0, 'last_error' => null]);
             } elseif ($generation->stage === 'writing') {
                 // Research grounding is already saved. Do not run another search during writing.
@@ -55,6 +60,40 @@ class ArticlePipeline
         } finally {
             config(['services.gemini' => $original]);
         }
+    }
+
+    /**
+     * Dữ liệu đối chiếu dựng tại chỗ, không gọi mạng: danh sách trang xe và bài
+     * đã đăng để khối kiểm tra biết liên kết nào là thật.
+     *
+     * @return array<string, mixed>
+     */
+    private function localReference(): array
+    {
+        return [
+            'brief' => [],
+            'sources' => [],
+            'existing_articles' => $this->existingArticles(),
+            'products' => $this->productPages(),
+            'grounded' => false,
+            'search_enabled' => false,
+            'single_call' => true,
+            'researched_at' => now()->toIso8601String(),
+        ];
+    }
+
+    /** @return array<int, array{title:string,url:string}> */
+    private function existingArticles(): array
+    {
+        return catalog_model('post')::published()->latest('published_at')->limit(50)->get(['title', 'slug'])
+            ->map(fn ($post): array => ['title' => $post->title, 'url' => Url::absolute('post', $post->slug)])->all();
+    }
+
+    /** @return array<int, array{title:string,url:string}> */
+    private function productPages(): array
+    {
+        return catalog_model('product')::published()->orderBy('sort')->limit(50)->get(['name', 'slug'])
+            ->map(fn ($product): array => ['title' => $product->name, 'url' => Url::absolute('product', $product->slug)])->all();
     }
 
     /**
@@ -87,12 +126,10 @@ class ArticlePipeline
         if (! preg_match('/^[a-zA-Z0-9._-]+$/', $model)) {
             throw new RuntimeException('Tên model không hợp lệ.', 400);
         }
-        $related = catalog_model('post')::published()->latest('published_at')->limit(50)->get(['title', 'slug'])
-            ->map(fn ($post) => ['title' => $post->title, 'url' => Url::absolute('post', $post->slug)])->all();
+        $related = $this->existingArticles();
         // Trang xe là đích chuyển đổi của bài: đưa đúng URL vào dữ liệu để AI
         // dẫn link thật, thay vì chỉ nhắc tên xe hoặc tự bịa đường dẫn.
-        $products = catalog_model('product')::published()->orderBy('sort')->limit(50)->get(['name', 'slug'])
-            ->map(fn ($product) => ['title' => $product->name, 'url' => Url::absolute('product', $product->slug)])->all();
+        $products = $this->productPages();
         $search = (bool) ($input['use_search'] ?? config('services.gemini.google_search'));
         $schema = [
             'type' => 'object',

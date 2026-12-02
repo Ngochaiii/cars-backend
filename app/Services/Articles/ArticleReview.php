@@ -29,6 +29,7 @@ class ArticleReview
         // dự phòng cho các yêu cầu cũ chưa có bản nghiên cứu.
         $keyword = Str::lower(trim((string) (
             $generation->research['brief']['keyword']
+            ?? $result['keyword']
             ?? $generation->input['keyword']
             ?? $generation->input['title']
         )));

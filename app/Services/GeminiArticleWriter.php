@@ -20,7 +20,7 @@ class GeminiArticleWriter
     public function __construct(private readonly MediaStore $media) {}
 
     /**
-     * @return array{excerpt:string,article_html:string,seo_title:string,meta_description:string,keywords:array<int,string>,faq:array<int,array{question:string,answer:string}>,category:?string}
+     * @return array{excerpt:string,article_html:string,seo_title:string,meta_description:string,keywords:array<int,string>,keyword:string,faq:array<int,array{question:string,answer:string}>,category:?string}
      */
     public function generate(string $title, ?string $imagePath = null, ?string $instructions = null): array
     {
@@ -214,6 +214,7 @@ class GeminiArticleWriter
         Yêu cầu biên tập và SEO:
         - Bài dài 1.300–1.500 từ, mở đầu trả lời nhanh đúng ý định tìm kiếm.
         - Văn phong tự nhiên, hữu ích, dễ đọc; ưu tiên thông tin thực tế cho người đang tìm hiểu xe VinFast.
+        - Tự xác định MỘT từ khóa chính của bài (trường keyword), dạng người đọc thật sự gõ vào Google, rồi bám sát nó xuyên suốt tiêu đề SEO, câu mở đầu và các đề mục.
         - Chọn 5–10 từ khóa/cụm từ khóa sát chủ đề và có ý định tìm kiếm rõ ràng. Đưa chúng vào bài tự nhiên cùng các biến thể ngữ nghĩa; tuyệt đối không nhồi từ khóa.
         - Chỉ xuất nội dung thân bài bằng HTML sạch: p, h2, h3, strong, em, ul, ol, li, blockquote, table, thead, tbody, tr, th, td và a. Không dùng h1 vì tiêu đề trang đã là h1. Không dùng Markdown, script, style, iframe hoặc code fence.
         - Có 3–6 đề mục h2/h3, đoạn văn ngắn, danh sách khi phù hợp và kết bài có lời mời liên hệ đại lý nhẹ nhàng.
@@ -260,8 +261,9 @@ class GeminiArticleWriter
                     'maxItems' => 5,
                 ],
                 'category' => ['type' => 'string', 'description' => 'Tên chuyên mục phù hợp nhất, lấy đúng trong danh sách được cung cấp.'],
+                'keyword' => ['type' => 'string', 'description' => 'Một từ khóa chính duy nhất của bài, dạng người đọc thật sự gõ vào Google.'],
             ],
-            'required' => ['excerpt', 'article_html', 'seo_title', 'meta_description', 'keywords', 'faq', 'category'],
+            'required' => ['excerpt', 'article_html', 'seo_title', 'meta_description', 'keywords', 'faq', 'category', 'keyword'],
             'additionalProperties' => false,
         ];
 
@@ -360,6 +362,7 @@ class GeminiArticleWriter
             'seo_title' => Str::limit(trim((string) $result['seo_title']), 70, ''),
             'meta_description' => Str::limit(trim((string) $result['meta_description']), 170, ''),
             'keywords' => $keywords,
+            'keyword' => trim((string) ($result['keyword'] ?? '')) ?: ($keywords[0] ?? ''),
             'faq' => $this->faq($result['faq'] ?? []),
             'category' => $this->category($result['category'] ?? null),
         ];

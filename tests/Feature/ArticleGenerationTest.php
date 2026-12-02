@@ -33,7 +33,9 @@ class ArticleGenerationTest extends TestCase
         Queue::fake();
         $this->editor = User::create(['name' => 'Editor', 'email' => 'editor@test.local', 'password' => 'test']);
         $this->actingAs($this->editor);
-        config(['services.gemini.key' => 'test-key', 'services.gemini.model' => 'gemini-3.8-flash', 'services.gemini.fallback_models' => ['gemini-3.7-flash'], 'services.gemini.google_search' => false]);
+        // Mặc định của hệ thống là chế độ gộp một lời gọi. Nhóm test này đo
+        // luồng hai bước nên ghim tắt; các test chế độ gộp tự bật lại.
+        config(['services.gemini.key' => 'test-key', 'services.gemini.model' => 'gemini-3.8-flash', 'services.gemini.fallback_models' => ['gemini-3.7-flash'], 'services.gemini.google_search' => false, 'services.gemini.single_call' => false]);
         app(MediaStore::class)->write('catalog/posts/test.jpg', UploadedFile::fake()->image('cover.jpg')->getContent());
     }
 
@@ -60,6 +62,55 @@ class ArticleGenerationTest extends TestCase
         $this->assertSame($first->id, $second->id);
         Queue::assertPushed(GenerateArticle::class, 1);
         Queue::assertPushed(GenerateArticle::class, fn ($job) => $job->connection === 'article_generation' && $job->queue === 'articles');
+    }
+
+    public function test_che_do_gop_chi_ton_mot_loi_goi_api(): void
+    {
+        config(['services.gemini.single_call' => true]);
+        $generation = $this->generation();
+        Http::fake(['*' => Http::response(['candidates' => [['content' => ['parts' => [['text' => json_encode($this->articleResult() + ['keyword' => 'kinh nghiệm xe điện'], JSON_UNESCAPED_UNICODE)]]]]]])]);
+        $pipeline = app(ArticlePipeline::class);
+
+        // Bước nghiên cứu không gọi mạng nữa: dựng sẵn dữ liệu đối chiếu rồi
+        // chuyển thẳng sang viết.
+        $pipeline->advance($generation);
+        Http::assertNothingSent();
+        $this->assertSame('writing', $generation->fresh()->stage);
+
+        $pipeline->advance($generation);
+        $pipeline->advance($generation);
+
+        Http::assertSentCount(1);
+        $this->assertSame('completed', $generation->fresh()->status);
+        $this->assertDatabaseHas('posts', ['status' => 'draft']);
+    }
+
+    public function test_che_do_gop_van_giu_duoc_danh_sach_doi_chieu_lien_ket(): void
+    {
+        config(['services.gemini.single_call' => true]);
+        catalog_model('product')::create(['name' => 'VinFast VF 6', 'slug' => 'vinfast-vf-6', 'status' => 'published']);
+        $generation = $this->generation();
+
+        app(ArticlePipeline::class)->advance($generation);
+
+        $research = $generation->fresh()->research;
+        $this->assertSame([['title' => 'VinFast VF 6', 'url' => Url::absolute('product', 'vinfast-vf-6')]], $research['products']);
+        $this->assertFalse($research['grounded']);
+    }
+
+    public function test_tat_che_do_gop_thi_van_chay_du_hai_buoc(): void
+    {
+        config(['services.gemini.single_call' => false]);
+        $generation = $this->generation();
+        Http::fake(['*' => Http::response(['error' => ['message' => 'Overloaded']], 503)]);
+
+        try {
+            app(ArticlePipeline::class)->advance($generation);
+        } catch (\RuntimeException) {
+        }
+
+        Http::assertSentCount(1);
+        $this->assertSame('research', $generation->fresh()->stage);
     }
 
     public function test_pipeline_saves_each_stage_and_does_not_publish(): void
@@ -282,6 +333,30 @@ class ArticleGenerationTest extends TestCase
         $this->assertNotEmpty($review['similar_articles']);
         $this->assertStringContainsString('Liên kết chưa có', implode(' ', $review['warnings']));
         $this->assertStringContainsString('đối chiếu nguồn', implode(' ', $review['warnings']));
+    }
+
+    public function test_che_do_gop_lay_tu_khoa_chinh_tu_chinh_bai_viet(): void
+    {
+        $result = $this->articleResult();
+        // Từ khóa cố ý khác hẳn tiêu đề đầu vào ("Kinh nghiệm xe điện"), nên
+        // nếu khối kiểm tra lùi về tiêu đề thì mục này phải trượt.
+        $result['keyword'] = 'xe điện đô thị';
+        $result['seo_title'] = 'Xe điện đô thị cho người mới';
+        // Không có bước nghiên cứu nên brief rỗng: từ khóa phải lấy từ kết quả viết.
+        $generation = $this->generation(['result' => $result, 'research' => ['brief' => [], 'single_call' => true]]);
+
+        $review = app(ArticleReview::class)->check($generation);
+
+        $this->assertTrue($review['checks']['Từ khóa chính trong tiêu đề SEO']);
+    }
+
+    public function test_writer_tra_ve_tu_khoa_chinh(): void
+    {
+        Http::fake(['*' => Http::response(['candidates' => [['content' => ['parts' => [['text' => json_encode($this->articleResult() + ['keyword' => 'xe điện VinFast'], JSON_UNESCAPED_UNICODE)]]]]]])]);
+
+        $result = app(\App\Services\GeminiArticleWriter::class)->generate('Kinh nghiệm xe điện', null);
+
+        $this->assertSame('xe điện VinFast', $result['keyword']);
     }
 
     public function test_review_canh_bao_the_title_viet_hoa_tung_chu(): void
