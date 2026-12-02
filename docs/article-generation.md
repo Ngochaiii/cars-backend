@@ -108,6 +108,13 @@ Khi chạm hạn mức ngày, hệ thống thử hết các model đã cấu hì
 mức làm mới, thay vì thử lại suốt 28 phút vô ích. Hạn mức theo phút thì vẫn thử lại bình thường.
 Muốn viết nhiều hơn thì bật Billing trong Google AI Studio để lên mức hạn ngạch cao hơn.
 
+## Thùng rác
+
+Xoá bài trong admin là **xoá mềm**: bản ghi còn trong cơ sở dữ liệu và vẫn giữ đường dẫn, nên bài
+mới cùng tiêu đề sẽ mang hậu tố `-2`. Dùng bộ lọc **Thùng rác** ở trang Bài viết để xem lại,
+**Khôi phục** đưa bài trở lại, hoặc **Xoá vĩnh viễn** để trả đường dẫn cho bài mới. Dòng xe và
+trang tĩnh cũng xoá mềm theo cùng cơ chế.
+
 ## Nguồn và chất lượng
 
 - Bật **Google Search** bằng `GEMINI_GOOGLE_SEARCH=true` khi dự án API có quyền dùng công cụ này;
