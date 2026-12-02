@@ -5,6 +5,7 @@ namespace App\Filament\Resources\ContactClicks;
 use App\Filament\Concerns\HasCatalogNavigation;
 use App\Filament\Resources\ContactClicks\Pages\ManageContactClicks;
 use App\Models\ContactClick;
+use App\Support\VisitSource;
 use App\Support\Catalog;
 use BackedEnum;
 use Filament\Actions\DeleteAction;
@@ -103,17 +104,7 @@ class ContactClickResource extends Resource
     /** "Vào web 19/11 15:48 · /san-pham/vinfast-vf-5-plus · chiến dịch 24450242141" */
     protected static function sourceDetail(ContactClick $record): ?string
     {
-        $source = $record->source;
-
-        if (! $source) {
-            return null;
-        }
-
-        return collect([
-            isset($source['landed_at']) ? 'Vào web '.$source['landed_at'] : null,
-            $source['landing'] ?? null,
-            isset($source['gad_campaignid']) ? 'chiến dịch '.$source['gad_campaignid'] : ($source['utm_campaign'] ?? null),
-        ])->filter()->implode(' · ');
+        return VisitSource::detail($record->source);
     }
 
     public static function getPages(): array

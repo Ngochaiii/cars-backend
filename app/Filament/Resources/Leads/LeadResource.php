@@ -5,7 +5,11 @@ namespace App\Filament\Resources\Leads;
 use App\Filament\Concerns\HasCatalogNavigation;
 use App\Filament\Resources\Leads\Pages\ManageLeads;
 use App\Support\Catalog;
+use App\Support\VisitSource;
 use BackedEnum;
+use Filament\Forms\Components\Placeholder;
+use Filament\Tables\Filters\Filter;
+use Illuminate\Database\Eloquent\Builder;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\KeyValue;
@@ -84,6 +88,19 @@ class LeadResource extends Resource
                 ->disabled()
                 ->dehydrated(false),
 
+            // Khách đến từ đâu (RememberVisit) — chỉ đọc, để tư vấn viên biết
+            // lead này có phải tiền quảng cáo mua về không.
+            Placeholder::make('source')
+                ->label('Nguồn')
+                ->content(fn ($record) => $record
+                    ? trim($record->sourceLabel().' · '.($record->sourceDetail() ?? ''), ' ·')
+                    : '—'),
+
+            Placeholder::make('trail')
+                ->label('Các trang đã xem trước khi gửi')
+                ->content(fn ($record) => $record?->trailText() ?: '—')
+                ->columnSpanFull(),
+
             Textarea::make('note')->label('Ghi chú')->rows(3)->columnSpanFull(),
         ]);
     }
@@ -98,6 +115,12 @@ class LeadResource extends Resource
                 TextColumn::make('phone')->label('Điện thoại')->searchable()->copyable(),
                 TextColumn::make('form.name')->label('Form')->badge()->color('gray'),
                 TextColumn::make('product.name')->label(Catalog::label('product.single'))->toggleable(),
+                TextColumn::make('utm')
+                    ->label('Nguồn')
+                    ->state(fn ($record) => $record->sourceLabel())
+                    ->description(fn ($record) => $record->sourceDetail())
+                    ->badge()
+                    ->color(fn (string $state) => $state === VisitSource::GOOGLE_ADS ? 'warning' : 'gray'),
                 TextColumn::make('status')
                     ->label('Trạng thái')
                     ->badge()
@@ -130,6 +153,11 @@ class LeadResource extends Resource
                         'done' => 'Xong',
                         'spam' => 'Spam',
                     ]),
+                Filter::make('ads')
+                    ->label('Chỉ khách từ Google Ads')
+                    ->query(fn (Builder $query) => $query->where(fn (Builder $q) => $q
+                        ->whereNotNull('utm->gclid')
+                        ->orWhereNotNull('utm->gad_campaignid'))),
             ]);
     }
 

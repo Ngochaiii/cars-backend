@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\VisitSource;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -28,20 +29,12 @@ class ContactClick extends Model
     /** "Google Ads" · utm_source · "Vào thẳng / khác" — để cột admin đọc được ngay. */
     public function sourceLabel(): string
     {
-        $source = $this->source ?? [];
-
-        if (filled($source['gclid'] ?? null) || filled($source['gad_campaignid'] ?? null)) {
-            return 'Google Ads';
-        }
-
-        return $source['utm_source'] ?? 'Vào thẳng / khác';
+        return VisitSource::label($this->source);
     }
 
     /** "13:03 /san-pham/vinfast-vf-5-plus → 13:05 /dat-coc" */
     public function trailText(): string
     {
-        return collect($this->trail ?? [])
-            ->map(fn (array $step) => trim(($step['t'] ?? '').' '.($step['p'] ?? '')))
-            ->implode(' → ');
+        return VisitSource::trailText($this->trail);
     }
 }

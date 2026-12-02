@@ -70,9 +70,7 @@ class StoreLead
             'phone'      => Arr::get($data, 'phone'),
             'email'      => Arr::get($data, 'email'),
             'product_id' => $request->integer('product_id') ?: null,
-            'utm'        => $request->collect()->only([
-                'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content',
-            ])->filter()->all() ?: null,
+            'utm'        => $this->source($request),
             'referrer'   => $request->header('referer'),
             'ip'         => $request->ip(),
         ]);
@@ -117,5 +115,32 @@ class StoreLead
             ->where('created_at', '>=', now()->subMinutes($minutes))
             ->latest('id')
             ->first();
+    }
+
+    /**
+     * Khách đến từ đâu: nguồn đầu phiên do RememberVisit nhớ (gclid có/không,
+     * gad_campaignid, utm_*, trang vào, giờ vào) cộng các trang đã xem, rồi
+     * utm_* gửi kèm form đè lên — form biết rõ hơn session (VD link Zalo OA
+     * gắn utm riêng). Gửi qua API (không session) thì chỉ còn utm của form.
+     *
+     * @return array<string, mixed>|null
+     */
+    protected function source(Request $request): ?array
+    {
+        $session = $request->hasSession() ? $request->session() : null;
+
+        $fromForm = $request->collect()
+            ->only(['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'])
+            ->map(fn ($value) => mb_substr((string) $value, 0, 100))
+            ->filter()
+            ->all();
+
+        $source = array_merge((array) $session?->get('visit.source', []), $fromForm);
+
+        if ($trail = $session?->get('visit.trail')) {
+            $source['trail'] = $trail;
+        }
+
+        return $source ?: null;
     }
 }
