@@ -5731,6 +5731,35 @@ html.js .home-story.home-motion-ready [data-home-reveal].home-reveal--media:not(
 }
 .hero__support strong { color: #fff; font-size: var(--fs-sm); }
 .hero__support:hover strong { text-decoration: underline; }
+.hero__contact-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s-2) var(--s-4);
+}
+.hero__contact-row .hero__support { margin-left: auto; }
+.hero__zalo {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s-2);
+    color: #fff;
+    font-size: var(--fs-sm);
+    font-weight: 600;
+}
+.hero__zalo-mark {
+    display: inline-grid;
+    place-items: center;
+    height: 22px;
+    padding: 0 var(--s-2);
+    border-radius: 999px;
+    background: #0068ff;
+    color: #fff;
+    font-size: var(--fs-2xs);
+    font-weight: 700;
+    letter-spacing: .02em;
+}
+.hero__zalo:hover span:last-child { text-decoration: underline; }
 
 /* Có banner thiết kế sẵn: khung phải chạy theo đúng tỷ lệ thật của ảnh.
    Không chốt chiều cao theo viewport và không dùng cover — banner thường đã
@@ -5875,6 +5904,7 @@ html.js .home-story.home-motion-ready [data-home-reveal].home-reveal--media:not(
 }
 .hero-caption .hero__support { color: var(--muted); }
 .hero-caption .hero__support strong { color: var(--automotive-ink); }
+.hero-caption .hero__zalo { color: var(--automotive-ink); }
 .hero-caption + .wrap .breadcrumb { padding-top: 0; }
 
 /* Ô "Nhận báo giá lăn bánh": một hàng ngang trải hết bề rộng khối chữ đầu
@@ -6010,6 +6040,8 @@ html.js .home-story.home-motion-ready [data-home-reveal].home-reveal--media:not(
         width: 100%;
         min-height: 24px;
     }
+    .hero-caption .hero__contact-row { justify-content: center; }
+    .hero-caption .hero__contact-row .hero__support { margin-left: 0; }
 }
 /* ═══════════ TƯ VẤN VIÊN ĐỒNG HÀNH (trang chủ) ═══════════
    Băng navy: chân dung dọc bên trái, copy bên phải. Tiêu đề hai dòng —

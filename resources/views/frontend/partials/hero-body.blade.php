@@ -77,12 +77,28 @@
                 @endif
             </div>
 
-            @if (filled($heroHotline ?? null))
-                <a class="hero__support" href="tel:{{ preg_replace('/\s+/', '', $heroHotline) }}"
-                   aria-label="Gọi tư vấn {{ $heroHotline }}">
-                    <span>Cần tư vấn nhanh?</span>
-                    <strong>{{ $heroHotline }}</strong>
-                </a>
+            {{-- Khách vào từ quảng cáo hay xem giá xong là đi. Lời mời cụ thể
+                 "nhận bảng lăn bánh qua Zalo" cho họ lý do liên hệ, một chạm là
+                 mở Zalo. Link zalo.me nên frontend.js tự đếm làm chuyển đổi.
+                 $zaloUrl dựng sẵn ở product.blade.php. --}}
+            @php $heroZalo = $monthly ? ($zaloUrl ?? null) : null; @endphp
+            @if ($heroZalo || filled($heroHotline ?? null))
+                <div class="hero__contact-row">
+                    @if ($heroZalo)
+                        <a class="hero__zalo" href="{{ $heroZalo }}" target="_blank" rel="noopener noreferrer">
+                            <span class="hero__zalo-mark" aria-hidden="true">Zalo</span>
+                            <span>Nhận bảng lăn bánh qua Zalo</span>
+                        </a>
+                    @endif
+
+                    @if (filled($heroHotline ?? null))
+                        <a class="hero__support" href="tel:{{ preg_replace('/\s+/', '', $heroHotline) }}"
+                           aria-label="Gọi tư vấn {{ $heroHotline }}">
+                            <span>Cần tư vấn nhanh?</span>
+                            <strong>{{ $heroHotline }}</strong>
+                        </a>
+                    @endif
+                </div>
             @endif
         </div>
     </div>
