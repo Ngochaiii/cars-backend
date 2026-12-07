@@ -148,6 +148,26 @@ class LeadFormTest extends TestCase
         $this->assertStringContainsString("send_to: window.contactConversion", file_get_contents(public_path('js/frontend.js')));
     }
 
+    public function test_gui_form_o_trang_dat_coc_xong_thi_bao_chuyen_doi_google_ads(): void
+    {
+        // Nút "Báo giá" / "Đăng ký lái thử" đầu mọi trang xe dẫn về /dat-coc.
+        // Form ở đó POST thường rồi quay về màn cảm ơn — màn đó phải tự báo
+        // chuyển đổi, không thì lead thật từ quảng cáo không bao giờ về Ads.
+        Product::create(['name' => 'VinFast VF 5 Plus', 'slug' => 'vinfast-vf-5-plus', 'status' => 'published']);
+
+        $this->assertStringNotContainsString('window.leadConversion }', $this->get('/dat-coc')->getContent());
+
+        $this->from('/dat-coc?xe=vinfast-vf-5-plus')
+            ->post('/gui-form/dat-coc', ['name' => 'Khách thử', 'phone' => '0987654321'])
+            ->assertSessionHas('lead_success');
+
+        $html = $this->get('/dat-coc')->assertOk()->getContent();
+
+        $this->assertStringContainsString('Đã nhận yêu cầu của bạn', $html);
+        $this->assertStringContainsString("event: 'generate_lead', form_key: \"dat-coc\"", $html);
+        $this->assertStringContainsString('send_to: window.leadConversion }', $html);
+    }
+
     public function test_gui_form_khong_js_xong_thi_bao_chuyen_doi_cho_gtm(): void
     {
         $html = view('frontend.partials.lead-form', [

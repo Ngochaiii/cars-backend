@@ -59,6 +59,18 @@
             <a class="btn btn--sm" href="{{ route('home') }}">Về trang chủ</a>
         </div>
     </div>
+
+    {{-- Form này POST thường rồi quay về đây, không qua fetch của frontend.js,
+         nên màn cảm ơn phải tự báo chuyển đổi — giống đường không JS của
+         lead-form. Thiếu đoạn này thì lead từ nút "Báo giá" đầu trang xe
+         không bao giờ về Google Ads. --}}
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        window.dataLayer.push({ event: 'generate_lead', form_key: @json($form->key) });
+        if (window.gtag && window.leadConversion) {
+            window.gtag('event', 'conversion', { send_to: window.leadConversion });
+        }
+    </script>
 @else
     <form class="booking__form" method="POST" action="{{ route('leads.store', $form) }}" data-booking-form>
         @csrf
