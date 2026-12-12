@@ -18,6 +18,7 @@
                     <path d="M13.5 22v-8h2.7l.4-3h-3.1V9.1c0-.9.3-1.5 1.6-1.5h1.7V4.9c-.3 0-1.3-.1-2.5-.1-2.5 0-4.2 1.5-4.2 4.3V11H7.3v3h2.8v8h3.4Z"/>
                 </svg>
                 <span class="sr-only">Nhắn Facebook</span>
+                <span class="floating-contact__caption" aria-hidden="true">Facebook</span>
             </a>
         @endif
 
@@ -29,6 +30,7 @@
                     <path d="M7.2 3.5 9.7 8l-2 1.7a15.5 15.5 0 0 0 6.6 6.6l1.7-2 4.5 2.5-.8 3.2c-.2.8-.9 1.3-1.7 1.3C9.6 20.7 3.3 14.4 2.7 6c-.1-.8.5-1.5 1.3-1.7l3.2-.8Z"/>
                 </svg>
                 <span class="sr-only">Gọi {{ $floatingHotline }}</span>
+                <span class="floating-contact__caption" aria-hidden="true">Gọi ngay</span>
             </a>
         @endif
 

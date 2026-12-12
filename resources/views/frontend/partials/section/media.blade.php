@@ -111,7 +111,7 @@
                         <div class="bleed__actions">
                             @foreach ($ctas as $i => $cta)
                                 <a class="btn {{ $i === 0 ? 'btn--light' : 'btn--ghost' }}"
-                                   href="{{ $cta['url'] }}">{{ $cta['label'] }}</a>
+                                   href="{{ \App\Support\Url::bookingCta($cta['url'], $cta['label']) }}">{{ $cta['label'] }}</a>
                             @endforeach
                         </div>
                     @endif

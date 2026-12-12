@@ -155,7 +155,7 @@
                         : ($slide->price_from ? 'Giá từ '.catalog_money_short($slide->price_from) : null);
 
                     $ctaLabel = $fromBanner ? $slide->cta_label : 'Khám phá '.$slide->name;
-                    $ctaUrl   = $fromBanner ? $slide->cta_url : route('products.show', $slide->slug);
+                    $ctaUrl   = $fromBanner ? \App\Support\Url::bookingCta($slide->cta_url, $ctaLabel) : route('products.show', $slide->slug);
 
                     // Banner chỉ có ảnh: hiện đúng tấm ảnh, bấm vào là đi tới
                     // link. Ảnh loại này thường đã thiết kế sẵn chữ bên trong,
@@ -182,6 +182,10 @@
                         <a class="hero__bare-link" href="{{ $ctaUrl }}">
                             <span class="sr-only">{{ $alt }}</span>
                         </a>
+                    @endif
+
+                    @if ($bare && ! $mobileImg)
+                        <a class="home-hero__read-offer" href="{{ $img }}">Xem ảnh ưu đãi cỡ lớn</a>
                     @endif
 
                     @unless ($bare)
@@ -242,13 +246,14 @@
         </section>
     @endif
 
+    @include('frontend.partials.floating-contact')
+
     {{-- ── Coverflow dải sản phẩm ─────────────────────────────────────── --}}
-    <section class="block disc home-section" data-disc data-home-section>
+    <section id="dong-xe" class="block disc home-section" data-disc data-home-section>
         <div class="wrap">
             <div class="section__head disc__head">
                 <span class="eyebrow">Ô tô điện VinFast</span>
-                <h2>Xe đang được quan tâm</h2>
-                <p>Bấm mũi tên hai bên để xem lần lượt cả dải xe đang bán tại đại lý.</p>
+                <h2>Chọn mẫu xe của bạn</h2>
             </div>
 
             @if ($featured->isEmpty())
@@ -349,17 +354,17 @@
          Coverflow bên trên cho xem từng xe một với ảnh lớn; lưới này cho thấy
          cả dải cùng lúc để khách so sánh nhanh mà không phải bấm mũi tên năm
          lần. Cùng nguồn dữ liệu với coverflow nên hai khối không lệch nhau. --}}
-    @if ($discoveryProducts->count() > 1)
+    @if ($products->isNotEmpty())
         <section class="block block--soft model-band home-section" data-home-section>
             <div class="wrap">
                 <div class="section__head" data-home-reveal>
-                    <span class="eyebrow">Toàn bộ dải sản phẩm</span>
-                    <h2>{{ $discoveryProducts->count() }} mẫu xe đang bán</h2>
+                    <span class="eyebrow">Dòng xe tại đại lý</span>
+                    <h2>Các mẫu xe đang bán</h2>
                     <p>Xem cả dải cùng lúc để so nhanh, hoặc bấm vào từng xe để đọc chi tiết.</p>
                 </div>
 
                 <ul class="model-grid" data-home-reveal>
-                    @foreach ($discoveryProducts as $car)
+                    @foreach ($products as $car)
                         @php
                             $carImg = catalog_image(data_get($car->hero, 'src'));
                             $carSpecs = collect($car->highlights ?? [])->take(2);

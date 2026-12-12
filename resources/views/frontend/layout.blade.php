@@ -96,7 +96,9 @@
     @include('frontend.partials.newsletter')
     @include('frontend.partials.footer')
 
-    @include('frontend.partials.floating-contact')
+    @unless (request()->routeIs('home'))
+        @include('frontend.partials.floating-contact')
+    @endunless
     @include('frontend.partials.popup')
 
     <script src="{{ asset('js/frontend.js') }}?v={{ $frontendJsVersion }}" defer></script>

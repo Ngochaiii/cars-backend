@@ -2,7 +2,9 @@
 
 namespace App\Support;
 
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
+use Illuminate\Support\Uri;
 
 /**
  * Một chỗ duy nhất dựng đường dẫn frontend từ config('catalog.routes').
@@ -36,6 +38,21 @@ class Url
         $path = route($name, $parameters, false);
 
         return rtrim(config('app.url'), '/').'/'.ltrim($path, '/');
+    }
+
+    /** Bổ sung hình thức lái thử cho URL nội bộ đã lưu trong nội dung. */
+    public static function bookingCta(?string $url, ?string $label): ?string
+    {
+        if (! $url || Str::lower(trim((string) $label)) !== 'đăng ký lái thử' || ! Route::has('booking')) {
+            return $url;
+        }
+
+        $base = Str::before(Str::before($url, '?'), '#');
+        if (! in_array($base, [route('booking'), route('booking', [], false)], true)) {
+            return $url;
+        }
+
+        return (string) Uri::of($url)->withQuery(['hinh-thuc' => 'dat-lich-lai-thu']);
     }
 
     /** Canonical tự trỏ cho trang phân trang, không mang theo filter/UTM. */
