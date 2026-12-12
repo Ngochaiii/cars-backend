@@ -1,150 +1,113 @@
 {{--
-    Hero của trang chi tiết. `hero` là {type, src, poster}:
-      - type = image → ảnh nền, chữ trắng đè lên, có lớp phủ tối cho dễ đọc
-      - type = video → nhúng video (YouTube/Vimeo/mp4) làm nền
-      - không có hero → khối chữ trên nền xám nhạt, không để trang trống hốc
+    Màn hình đầu trang chi tiết xe — một khuôn cho mọi xe.
 
-    Ảnh hero gộp với các ảnh banner khai trong `hero.banners` thành một băng
-    chuyền — không cần thêm cột `gallery` vào bảng products. Chỉ một ảnh thì
-    không dựng băng chuyền, khỏi thừa nút.
+    Desktop hai cột: ảnh xe một bên, thông tin mua xe một bên (tên, giá từ,
+    phiên bản, tối đa 3 thông số đã kiểm, hai nút). Mobile: ảnh gọn → tên →
+    giá → nút chính, rồi mới tới phần còn lại.
+
+    Khung ảnh có tỉ lệ cố định nên trang không nhảy khi ảnh tải; ảnh chưa tải
+    hay lỗi thì cột chữ vẫn đọc và bấm được.
+
+    Banner chiến dịch (ảnh có chữ, khổ ngang) không còn chiếm màn đầu: nó
+    xuống ngay dưới, chạy băng chuyền như trước. Ảnh hero vẫn là ảnh chia sẻ
+    mạng xã hội và ảnh thu nhỏ ở thanh hành động.
+
+    Biến: $product · $page (App\Support\ProductPage) và các biến của product.blade.php
 --}}
 @php
-    $hero    = $product->hero ?? [];
-    $src     = $hero['src'] ?? null;
-    $isVideo = ($hero['type'] ?? 'image') === 'video';
-    $media   = $isVideo ? \App\Support\Media::embed($src) : catalog_image($src);
-    $mobileMedia = $isVideo ? null : catalog_image($hero['mobile_src'] ?? null);
+    $heroImg = $page->heroImage();
+    $heroMobile = $page->heroMobileImage();
+    $heroVideo = $page->isVideo() ? \App\Support\Media::embed(data_get($product->hero, 'src')) : null;
+    $banners = $page->banners();
 
-    $variant  = $product->variants->firstWhere('is_default', true) ?? $product->variants->first();
-    $priceNow = $product->price_from ?: $variant?->price;
-    $priceWas = $variant?->price_original;
-    $heroHotline = catalog_setting('hotline');
-
-    // Mỗi câu chữ đầu trang có ĐÚNG MỘT nguồn. Trước đây câu này cũng lùi về
-    // mô tả SEO giống khối mở đầu, nên xe nào chưa điền là in y hệt một câu
-    // hai lần cách nhau vài dòng.
-    $lede = $hero['lede'] ?? null;
-
-    // Băng chuyền chỉ dựng cho hero ẢNH — hero video thì để video chạy yên.
-    // Khai banner rồi thì hero chạy ĐÚNG những ảnh banner đó, ảnh hero không
-    // xuất hiện nữa (nó vẫn còn việc riêng: ảnh chia sẻ mạng xã hội và thumbnail
-    // ở thanh đặt cọc). Chưa khai banner nào thì lùi về đúng ảnh hero, đứng yên
-    // một tấm, không băng chuyền và không nút.
-    //
-    // Trước đây chỗ này tự quét ảnh của mọi mục kiểu `media` trong trang, nên
-    // banner toàn ảnh cận cảnh đèn, mâm xe — thứ không bao giờ hợp làm ảnh phủ
-    // trọn màn hình.
-    $shots = collect();
-
-    if (! $isVideo) {
-        foreach ((array) ($hero['banners'] ?? []) as $banner) {
-            if ($img = catalog_image($banner['image'] ?? null)) {
-                $shots->push(['src' => $img, 'label' => $banner['label'] ?? $product->name]);
-            }
-        }
-
-        $shots = $shots->unique('src')->values();
-    }
-
-    $hasBanners = $shots->isNotEmpty();
-
-    // Khai banner là mặc nhiên "chỉ hiện ảnh": ảnh banner luôn có bố cục và chữ
-    // riêng, phủ gradient tối rồi đè tiêu đề của site lên là làm đục thiết kế
-    // của nó. Khối chữ không mất — nó tụt xuống ngay dưới banner.
-    //
-    // Công tắc `bare` dành cho trường hợp không khai banner mà chính ẢNH HERO
-    // đã là một tấm thiết kế sẵn.
-    $bareHero = ! $isVideo && ($hasBanners || ($hero['bare'] ?? false));
-
-    if ($hasBanners) {
-        // Có banner thì banner là nền của hero — kể cả khi xe chưa có ảnh hero.
-        // Bản mobile riêng là của ảnh hero, không được ghép nhầm dưới banner.
-        $media = $shots->first()['src'];
-        $mobileMedia = null;
-    } elseif ($media && ! $isVideo) {
-        $shots->push(['src' => $media, 'label' => $product->name]);
-    }
+    // Màu xe nằm ngay dưới ảnh xe: bấm màu có ảnh riêng thì đổi ảnh tại chỗ.
+    // Màu chưa có ảnh vẫn hiện tên, kèm lời ghi rõ ảnh đang là màu khác —
+    // không tô màu giả lên ảnh.
+    $heroColors = ($showColors ?? false) && ! $heroVideo && $heroImg ? $product->options->values() : collect();
 @endphp
 
-<section class="hero hero--product {{ $media ? ($bareHero ? 'hero--bare' : 'hero--overlay') : 'hero--plain' }}" id="tong-quan"
-         data-story-hero @if ($shots->count() > 1) data-gallery @endif>
-    @if ($media)
-        <div class="hero__media">
-            @if ($isVideo)
-                @if (\App\Support\Media::isFile($media))
-                    <video src="{{ $media }}" poster="{{ catalog_image($hero['poster'] ?? null) }}"
-                           autoplay muted loop playsinline></video>
-                @else
-                    <iframe src="{{ $media }}" title="{{ $product->name }}" loading="lazy" allowfullscreen></iframe>
-                @endif
-            @elseif ($shots->count() > 1)
-                @foreach ($shots as $i => $shot)
-                    @if ($i === 0 && $mobileMedia)
-                        <picture class="hero__shot is-on" data-gal-slide
-                                 data-gal-label="{{ $shot['label'] }}" aria-hidden="false">
-                            <source media="(max-width: 680px)" srcset="{{ $mobileMedia }}">
-                            <x-img :src="$shot['src']" :alt="$shot['label']" sizes="100vw" eager />
-                        </picture>
-                    @else
-                        <x-img class="hero__shot {{ $i === 0 ? 'is-on' : '' }}"
-                               data-gal-slide data-gal-label="{{ $shot['label'] }}"
-                               :src="$shot['src']" :alt="$shot['label']"
-                               aria-hidden="{{ $i === 0 ? 'false' : 'true' }}"
-                               sizes="100vw" :eager="$i === 0" />
-                    @endif
-                @endforeach
-            @else
-                @php $only = $shots->first(); @endphp
+<section class="pdp-hero" id="tong-quan" data-story-hero>
+    <div class="wrap pdp-hero__grid">
+        <div class="pdp-hero__visual" @if ($heroColors->isNotEmpty()) id="mau-xe" data-hero-colors @endif>
+        <div class="pdp-hero__media {{ $heroImg || $heroVideo ? '' : 'pdp-hero__media--empty' }}" data-hero-colors-stage>
+            @if ($heroVideo && \App\Support\Media::isFile($heroVideo))
+                <video src="{{ $heroVideo }}" @if ($heroImg) poster="{{ $heroImg }}" @endif autoplay muted loop playsinline></video>
+            @elseif ($heroVideo)
+                <iframe src="{{ $heroVideo }}" title="{{ $product->name }}" loading="lazy" allowfullscreen></iframe>
+            @elseif ($heroImg)
                 <picture>
-                    @if ($mobileMedia)
-                        <source media="(max-width: 680px)" srcset="{{ $mobileMedia }}">
+                    @if ($heroMobile)
+                        <source media="(max-width: 680px)" srcset="{{ $heroMobile }}">
                     @endif
-                    <x-img :src="$only['src']" :alt="$only['label']" sizes="100vw" eager />
+                    <x-img :src="$heroImg" :alt="$product->name" sizes="(max-width: 960px) 100vw, 56vw" eager />
                 </picture>
+            @else
+                <span aria-hidden="true">{{ $product->name }}</span>
             @endif
         </div>
-    @endif
 
-    @unless ($bareHero)
-        <div class="hero__body">
-            <div class="wrap">
-                @include('frontend.partials.hero-body')
+        @if ($heroColors->isNotEmpty())
+            <div class="pdp-colors">
+                <p class="pdp-colors__label" aria-live="polite">
+                    <span data-hero-color-name>{{ $heroColors->count() }} màu</span>
+                    <small data-hero-color-note hidden>Chưa có ảnh màu này, ảnh đang là màu khác</small>
+                </p>
+                <ul class="pdp-colors__list" role="list">
+                    @foreach ($heroColors as $c)
+                        @php $cImg = catalog_image($c->image); @endphp
+                        <li>
+                            <button type="button" class="pdp-colors__chip" aria-pressed="false"
+                                    data-hero-color="{{ $c->name }}"
+                                    @if ($cImg)
+                                        data-hero-color-src="{{ $cImg }}"
+                                        data-hero-color-srcset="{{ \App\Support\Media::srcset($c->image) }}"
+                                    @endif
+                                    title="{{ $c->name }}">
+                                <span class="pdp-colors__dot"
+                                      @if ($c->hex) style="background-color: {{ $c->hex }}"
+                                      @elseif ($cImg) style="background-image: url('{{ $cImg }}')" @endif
+                                      aria-hidden="true"></span>
+                                <span class="sr-only">{{ $c->name }}</span>
+                            </button>
+                        </li>
+                    @endforeach
+                </ul>
             </div>
+        @endif
         </div>
-    @endunless
 
-    @if ($shots->count() > 1)
-        <button type="button" class="arrow arrow--float arrow--float-prev" data-gal-prev aria-label="Ảnh trước">‹</button>
-        <button type="button" class="arrow arrow--float arrow--float-next" data-gal-next aria-label="Ảnh sau">›</button>
-
-        <div class="hero__gal">
-            <div class="hero__gal-dots">
-                @foreach ($shots as $i => $shot)
-                    <button type="button" class="hero__gal-dot {{ $i === 0 ? 'is-on' : '' }}" data-gal-dot="{{ $i }}">
-                        <span class="sr-only">{{ $shot['label'] }}</span>
-                    </button>
-                @endforeach
-            </div>
-            <span class="hero__gal-label" data-gal-label>{{ $shots->first()['label'] }}</span>
-        </div>
-    @endif
-
-    @if ($media)
-        <div class="hero__scroll-cue" aria-hidden="true">
-            <span>Cuộn để khám phá</span>
-            <i></i>
-        </div>
-    @endif
-</section>
-
-@if ($bareHero)
-    {{-- Bảng điều khiển nối trực tiếp với chân banner: ảnh quảng bá vẫn nguyên
-         tính chất, còn tên xe, giá và các CTA nằm trong cùng một nhịp nhìn. --}}
-    <div class="hero-caption">
-        <div class="wrap hero-caption__wrap">
-            <div class="hero-caption__panel">
-                @include('frontend.partials.hero-body')
-            </div>
+        <div class="pdp-hero__body">
+            @include('frontend.partials.hero-body')
         </div>
     </div>
+</section>
+
+@if ($banners->isNotEmpty())
+    <section class="pdp-campaign" aria-label="Chương trình đang áp dụng" @if ($banners->count() > 1) data-gallery @endif>
+        <div class="wrap">
+            <div class="pdp-campaign__stage">
+                @foreach ($banners as $i => $b)
+                    <x-img class="pdp-campaign__shot {{ $i === 0 ? 'is-on' : '' }}"
+                           data-gal-slide data-gal-title="{{ $b['label'] }}"
+                           :src="$b['src']" :alt="$b['label']"
+                           aria-hidden="{{ $i === 0 ? 'false' : 'true' }}"
+                           sizes="(max-width: 1360px) 100vw, 1360px" />
+                @endforeach
+            </div>
+
+            @if ($banners->count() > 1)
+                <div class="pdp-campaign__bar">
+                    <div class="hero__gal-dots">
+                        @foreach ($banners as $i => $b)
+                            <button type="button" class="hero__gal-dot {{ $i === 0 ? 'is-on' : '' }}" data-gal-dot="{{ $i }}">
+                                <span class="sr-only">{{ $b['label'] }}</span>
+                            </button>
+                        @endforeach
+                    </div>
+                    <button type="button" class="arrow arrow--line" data-gal-prev aria-label="Ảnh trước">‹</button>
+                    <button type="button" class="arrow arrow--line" data-gal-next aria-label="Ảnh sau">›</button>
+                </div>
+            @endif
+        </div>
+    </section>
 @endif

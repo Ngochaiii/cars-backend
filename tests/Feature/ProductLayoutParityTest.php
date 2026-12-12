@@ -239,9 +239,9 @@ class ProductLayoutParityTest extends TestCase
         $this->assertSame('An toàn & an ninh', $product->spec_notes[0]['label']);
     }
 
-    /* Băng chuyền hero trước đây tự quét ảnh của mọi mục kiểu `media`, nên
-       banner toàn ảnh cận cảnh đèn, mâm xe. Giờ chỉ chạy đúng ảnh banner đại
-       lý tự khai; không khai thì hero đứng yên một ảnh. */
+    /* Màn đầu luôn là ảnh xe (hero.src) + thông tin mua xe. Banner chiến dịch
+       khai ở hero.banners xuống băng riêng NGAY DƯỚI, để giá và nút không bị
+       đẩy khỏi màn hình đầu. Ảnh của mục nội dung không bao giờ bị mượn. */
     public function test_hero_khong_co_anh_banner_thi_khong_dung_bang_chuyen(): void
     {
         $product = Product::create([
@@ -257,10 +257,13 @@ class ProductLayoutParityTest extends TestCase
             ]],
         ]);
 
-        $hero = $this->heroMarkup($this->get('/san-pham/'.$product->slug)->assertOk()->getContent());
+        $html = $this->get('/san-pham/'.$product->slug)->assertOk()->getContent();
+        $hero = $this->heroMarkup($html);
 
-        $this->assertStringNotContainsString('data-gal-slide', $hero, 'hero không được dựng băng chuyền khi chưa khai banner');
+        $this->assertStringContainsString('vf-7.jpg', $hero, 'màn đầu phải có ảnh xe');
+        $this->assertStringNotContainsString('data-gal-slide', $hero, 'màn đầu không dựng băng chuyền');
         $this->assertStringNotContainsString('anh-can-canh.jpg', $hero, 'hero không được mượn ảnh của mục nội dung');
+        $this->assertStringNotContainsString('pdp-campaign', $html, 'chưa khai banner thì không có băng banner');
 
         $product->update([
             'hero' => [
@@ -270,28 +273,31 @@ class ProductLayoutParityTest extends TestCase
             ],
         ]);
 
-        $hero = $this->heroMarkup($this->get('/san-pham/'.$product->slug)->assertOk()->getContent());
+        $html = $this->get('/san-pham/'.$product->slug)->assertOk()->getContent();
+        $hero = $this->heroMarkup($html);
 
-        $this->assertStringContainsString('banner-uu-dai.jpg', $hero, 'thiếu ảnh banner đã khai');
-        $this->assertStringContainsString('Ưu đãi tháng 9', $hero, 'thiếu chú thích banner');
-        // Khai banner rồi thì hero chạy đúng ảnh banner, ảnh hero không lên nữa.
-        $this->assertStringNotContainsString('vf-7.jpg', $hero, 'hero vẫn còn lẫn ảnh hero cũ');
+        $this->assertStringNotContainsString('banner-uu-dai.jpg', $hero, 'banner không được chiếm màn đầu');
+        $this->assertStringContainsString('vf-7.jpg', $hero, 'màn đầu vẫn là ảnh xe');
+        $campaign = substr($html, (int) strpos($html, 'class="pdp-campaign"'), 3000);
+        $this->assertStringContainsString('banner-uu-dai.jpg', $campaign, 'thiếu ảnh banner đã khai');
+        $this->assertStringContainsString('Ưu đãi tháng 9', $campaign, 'thiếu chú thích banner');
+        $this->assertLessThan(strpos($html, 'class="pdp-campaign"'), strpos($html, 'pdp-price__now'), 'giá phải đứng trước banner');
     }
 
-    /** Chỉ phần nền của hero. og:image ở <head> cũng trỏ ảnh hero nên phải cắt ra. */
+    /** Chỉ phần ảnh của màn đầu. og:image ở <head> cũng trỏ ảnh hero nên phải cắt ra. */
     private function heroMarkup(string $html): string
     {
-        $from = strpos($html, 'class="hero__media"');
+        $from = strpos($html, 'class="pdp-hero__media');
 
         if ($from === false) {
             return '';
         }
 
-        return substr($html, $from, (strpos($html, 'class="hero__body"', $from) ?: $from + 4000) - $from);
+        return substr($html, $from, (strpos($html, 'class="pdp-hero__body"', $from) ?: $from + 4000) - $from);
     }
 
-    /* Chế độ "chỉ hiện ảnh": banner không bị phủ tối và không bị đè chữ, nhưng
-       trang vẫn phải còn đúng một <h1> tên xe trong bảng thao tác nối chân ảnh. */
+    /* Màn đầu không đè chữ lên ảnh nữa (kể cả xe bật cờ `bare` cũ): ảnh một
+       bên, chữ một bên, đúng một <h1> tên xe. */
     public function test_hero_chi_hien_anh_thi_chu_tut_xuong_duoi_banner(): void
     {
         $product = Product::create([
@@ -310,16 +316,13 @@ class ProductLayoutParityTest extends TestCase
         $html = $this->get('/san-pham/'.$product->slug)->assertOk()->getContent();
         $hero = $this->heroMarkup($html);
 
-        $this->assertStringContainsString('hero--bare', $html);
-        $this->assertStringNotContainsString('hero--overlay', $html, 'banner không được phủ lớp tối');
-        $this->assertStringNotContainsString('hero__body', $hero, 'không đè chữ lên banner');
-
-        $this->assertStringContainsString('hero-caption', $html);
-        $this->assertStringContainsString('hero-caption__panel', $html);
+        $this->assertStringNotContainsString('hero--overlay', $html, 'ảnh không được phủ lớp tối');
+        $this->assertStringNotContainsString('<h1>', $hero, 'không đè chữ lên ảnh');
+        $this->assertStringContainsString('pdp-hero__body', $html);
         $this->assertMatchesRegularExpression('/css\/frontend\.css\?v=\d+/', $html);
         $this->assertSame(1, substr_count($html, '<h1>'), 'trang phải còn đúng một h1');
         $this->assertStringContainsString('<h1>VF 7 mẫu</h1>', $html);
-        $this->assertStringContainsString('class="hero__tagline">Chiếc xe của gia đình</p>', $html);
+        $this->assertStringContainsString('class="pdp-summary__tagline">Chiếc xe của gia đình</p>', $html);
     }
 
     public function test_css_banner_chi_tiet_hien_tron_anh_khong_dung_cover(): void

@@ -1,68 +1,118 @@
+{{--
+    Phiên bản & giá — so sánh theo hàng.
+
+    Nhiều phiên bản: thẻ đứng cạnh nhau, mỗi dòng (giá, chênh lệch, quãng
+    đường, pin, khác biệt) thẳng hàng giữa các thẻ nhờ subgrid. Dòng nào mọi
+    bản giống nhau thì gom về "Cả N phiên bản" hiện MỘT lần dưới bảng.
+
+    Một phiên bản (hoặc chưa khai phiên bản): không có khung "so sánh", chỉ
+    giá, ghi chú và hai nút.
+
+    Nút "Nhận giá lăn bánh" / "Lái thử" ở từng thẻ mang sẵn xe + phiên bản
+    sang /dat-coc, trang đó điền phiên bản vào ô ghi chú — khách không phải
+    chọn lại.
+
+    Biến: $product · $page · $quoteUrl · $testDriveUrl
+--}}
 @php
-    $bookingUrl = $bookingUrl ?? (Route::has('booking')
-        ? route('booking', ['xe' => $product->slug ?? null])
-        : '#dang-ky-tu-van');
+    $t = $page->trims();
+    $variants = $t['variants'];
+    $multi = $variants->count() > 1;
+    $baseName = $multi
+        ? optional($variants->filter(fn ($v) => (float) $v->price > 0)->sortBy(fn ($v) => (float) $v->price)->first())->name
+        : null;
+    $clean = fn ($s) => \App\Support\ProductPage::cleanName((string) $s);
+    $link = fn (array $q) => Route::has('booking') ? route('booking', ['xe' => $product->slug] + $q) : null;
 @endphp
 
-<ul class="variants">
-    @foreach ($variants as $v)
-        @php
-            // Phiên bản chưa có ảnh riêng thì mượn ảnh chính của xe — thẻ có
-            // ảnh vẫn hơn thẻ trống, và hai phiên bản cùng ảnh không sai.
-            $vImage = catalog_image($v->image) ?: catalog_image(data_get($product, 'hero.src'));
-        @endphp
-        <li class="variant {{ $v->is_default ? 'variant--default' : '' }}">
-            @if ($v->is_default)
-                <span class="variant__badge">Phổ biến</span>
-            @endif
-            <div class="variant__name">{{ $v->name }}</div>
-
-            @if ($vImage)
-                <div class="variant__media">
-                    <x-img :src="$vImage" :alt="$v->name" sizes="(max-width: 680px) 100vw, 380px" />
-                </div>
-            @endif
-
-            @if ($v->price)
-                <div class="variant__price">
-                    <span class="variant__price-label">Giá bán từ</span>
-                    {{ catalog_money($v->price) }}
-                    @if ($v->price_original && $v->price_original > $v->price)
-                        <s>{{ catalog_money($v->price_original) }}</s>
-                    @endif
-                </div>
-            @endif
-
-            @if ($v->note)
-                <p class="variant__note">{{ $v->note }}</p>
-            @endif
-
-            @if ($v->battery_kwh || $v->range_km)
-                <dl class="variant__facts">
-                    @if ($v->range_km)
-                        <div><dt>Quãng đường</dt><dd>{{ rtrim(rtrim(number_format((float) $v->range_km, 1, ',', '.'), '0'), ',') }} km</dd></div>
-                    @endif
-                    @if ($v->battery_kwh)
-                        <div><dt>Dung lượng pin</dt><dd>{{ rtrim(rtrim(number_format((float) $v->battery_kwh, 2, ',', '.'), '0'), ',') }} kWh</dd></div>
-                    @endif
-                </dl>
-            @endif
-
-            @php
-                $datCoc = Route::has('booking')
-                    ? route('booking', ['xe' => $product->slug ?? null, 'phien-ban' => $v->name])
-                    : $bookingUrl;
-                $laiThu = Route::has('booking')
-                    ? route('booking', ['xe' => $product->slug ?? null, 'phien-ban' => $v->name, 'loai' => 'lai-thu'])
-                    : $bookingUrl;
-            @endphp
-
-            {{-- Hai lối đi thay vì một: khách sẵn sàng thì đặt cọc, còn phân vân
-                 thì đăng ký lái thử — trước đây chỉ có một nút cho cả hai. --}}
-            <div class="variant__actions">
-                <a class="btn btn--accent btn--block" href="{{ $datCoc }}">{{ catalog_label('cta.deposit') }}</a>
-                <a class="btn btn--outline btn--block" href="{{ $laiThu }}">Đăng ký lái thử</a>
+@if ($variants->isEmpty())
+    {{-- Chưa khai phiên bản: chỉ giá từ, đã có ở màn đầu → một dòng gọn. --}}
+    <div class="trims trims--single">
+        <article class="trim">
+            <h3 class="trim__name">{{ $product->name }}</h3>
+            <div class="trim__price">
+                <span>Giá bán</span>
+                <b>{{ $page->priceFrom() ? catalog_money($page->priceFrom()) : 'Liên hệ' }}</b>
+                @if ($page->priceListed())
+                    <s>Niêm yết {{ catalog_money($page->priceListed()) }}</s>
+                @endif
             </div>
-        </li>
-    @endforeach
-</ul>
+            <div class="trim__actions">
+                @if ($quoteUrl)<a class="btn btn--accent" href="{{ $quoteUrl }}">{{ catalog_label('cta.quote', 'Nhận giá lăn bánh') }}</a>@endif
+                @if ($testDriveUrl)<a class="trim__test" href="{{ $testDriveUrl }}">Đăng ký lái thử</a>@endif
+            </div>
+        </article>
+    </div>
+@else
+    <div class="trims {{ $multi ? 'trims--compare' : 'trims--single' }}" style="--trim-count: {{ $variants->count() }}">
+        @foreach ($variants as $i => $v)
+            @php
+                $name = $clean($v->name);
+                $price = (float) $v->price;
+                $listed = (float) $v->price_original;
+                $delta = $multi && $price > 0 && $t['base'] ? $price - $t['base'] : null;
+                $notes = $t['notes'][$i] ?? [];
+            @endphp
+            <article class="trim {{ $v->is_default ? 'trim--default' : '' }}">
+                <h3 class="trim__name">{{ $name }}</h3>
+
+                <div class="trim__price">
+                    <span>Giá bán</span>
+                    <b>{{ $price > 0 ? catalog_money($price) : 'Liên hệ' }}</b>
+                    @if ($listed > $price && $price > 0)
+                        <s>Niêm yết {{ catalog_money($listed) }}</s>
+                    @endif
+                </div>
+
+                @if ($multi)
+                    <p class="trim__delta">
+                        @if ($delta === null)
+                            &nbsp;
+                        @elseif ($delta > 0)
+                            +{{ catalog_money_short($delta) }} so với {{ $clean($baseName) }}
+                        @else
+                            Giá thấp nhất
+                        @endif
+                    </p>
+                @endif
+
+                @if ($t['rows'])
+                    <dl class="trim__rows">
+                        @foreach ($t['rows'] as $row)
+                            <div>
+                                <dt>{{ $row['label'] }}</dt>
+                                <dd>{{ $row['values'][$i] ?? '—' }}</dd>
+                            </div>
+                        @endforeach
+                    </dl>
+                @elseif ($multi)
+                    <div class="trim__rows" aria-hidden="true"></div>
+                @endif
+
+                @if ($notes)
+                    <ul class="trim__notes">
+                        @foreach ($notes as $n)<li>{{ $n }}</li>@endforeach
+                    </ul>
+                @elseif ($multi)
+                    <div class="trim__notes" aria-hidden="true"></div>
+                @endif
+
+                <div class="trim__actions">
+                    @if ($q = $link(['phien-ban' => $name]))
+                        <a class="btn btn--accent" href="{{ $q }}">{{ catalog_label('cta.quote', 'Nhận giá lăn bánh') }}<span class="sr-only"> {{ $name }}</span></a>
+                        <a class="trim__test" href="{{ $link(['phien-ban' => $name, 'hinh-thuc' => 'dat-lich-lai-thu']) }}">Lái thử {{ $multi ? 'bản này' : $name }}</a>
+                    @else
+                        <a class="btn btn--accent" href="{{ $quoteUrl }}">{{ catalog_label('cta.quote', 'Nhận giá lăn bánh') }}</a>
+                    @endif
+                </div>
+            </article>
+        @endforeach
+    </div>
+
+    @if ($t['shared'])
+        <p class="trims__shared">
+            <b>{{ $multi ? 'Cả '.$variants->count().' phiên bản' : 'Ghi chú' }}:</b>
+            {{ implode(' · ', $t['shared']) }}
+        </p>
+    @endif
+@endif

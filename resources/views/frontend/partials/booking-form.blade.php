@@ -26,7 +26,17 @@
     // Lỗi validate tách theo bag $form->key (xem StoreLead) — old() không có
     // khái niệm bag nên chỉ đọc lại giá trị cũ khi CHÍNH form này vừa lỗi.
     $isThisForm = $errors->{$form->key}->any();
-    $old = fn (string $key, mixed $default = null) => $isThisForm ? old($key, $default) : $default;
+    // Khách bấm từ thẻ phiên bản ở trang xe (?phien-ban=…): điền sẵn phiên bản
+    // vào ô ghi chú để khỏi phải chọn lại. Chỉ nhận tên phiên bản có thật của
+    // xe đang chọn — không in chữ tùy ý từ URL vào form.
+    $askedTrim = \App\Support\ProductPage::cleanName((string) request('phien-ban'));
+    $trimNote = $askedTrim !== '' && $selected
+        ? $selected->variants()->get()->map(fn ($v) => \App\Support\ProductPage::cleanName($v->name))->first(fn ($n) => $n === $askedTrim)
+        : null;
+    $prefill = $trimNote ? ['note' => 'Phiên bản quan tâm: '.$trimNote] : [];
+    $old = fn (string $key, mixed $default = null) => $isThisForm
+        ? old($key, $default ?? ($prefill[$key] ?? null))
+        : ($default ?? ($prefill[$key] ?? null));
 
     $fields = $form->fields->reject(fn ($f) => $f->type === 'hidden');
     $step1  = $fields->filter(fn ($f) => in_array($f->key, (array) ($cfg['step1_fields'] ?? []), true));

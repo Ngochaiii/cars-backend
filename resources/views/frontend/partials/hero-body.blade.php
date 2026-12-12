@@ -1,109 +1,118 @@
 {{--
-    Khối nhận diện và thao tác chính của trang chi tiết xe.
+    Cột thông tin mua xe ở màn đầu: xe gì · giá từ bao nhiêu · những phiên
+    bản nào · bấm đâu để nhận giá lăn bánh.
 
-    Nằm riêng vì có hai chỗ dùng: đè lên ảnh (mặc định), hoặc xuống dưới banner
-    khi xe bật "chỉ hiện ảnh" — lúc đó ảnh không bị phủ tối, chữ vẫn còn đủ.
+    Ba loại giá không trộn lẫn:
+      - giá bán (giá đại lý đang bán, có thể là giá ưu đãi tháng)
+      - giá niêm yết (price_original, gạch ngang, chỉ khi cao hơn giá bán)
+      - giá lăn bánh: KHÔNG in số — phụ thuộc phí trước bạ, biển, bảo hiểm của
+        từng khách, nên là thứ khách nhận qua nút chính.
+
+    Thông số nổi bật lấy từ ProductPage::facts() — đã bỏ con số mâu thuẫn đơn
+    vị với nội dung trang (VD 562 kW / 562 km) cho tới khi có người xác minh.
 --}}
-<div class="hero__inner {{ ($bareHero ?? false) ? 'hero__inner--summary' : '' }}">
-    <div class="hero__identity">
-        <span class="eyebrow">
-            {{ $product->category?->name ?: 'Khám phá dòng xe' }}
-        </span>
+@php
+    $monthly = \App\Support\MonthlyOffer::appliesTo($product);
+    $priceNow = $page->priceFrom();
+    $priceListed = $page->priceListed();
+    $trimList = $product->variants->filter(fn ($v) => filled($v->name))->values();
+    $facts = $page->facts()->take(3);
+    $heroOffers = $monthly ? \App\Support\MonthlyOffer::offersFor($product) : [];
+    $shortName = fn ($v) => trim(preg_replace('/^'.preg_quote(trim(str_ireplace('VinFast', '', $product->name)), '/').'\s*/iu', '', \App\Support\ProductPage::cleanName($v->name))) ?: \App\Support\ProductPage::cleanName($v->name);
+@endphp
 
-        {{-- Tên xe là thông tin nhận diện quan trọng nhất và cũng là h1 duy
-             nhất của trang; tagline trở thành lời hứa sản phẩm ở ngay dưới. --}}
+<div class="pdp-summary">
+    <div class="pdp-summary__id">
+        @if ($product->category?->name)
+            <p class="pdp-summary__kicker">{{ $product->category->name }}</p>
+        @endif
+
+        {{-- Tên xe là h1 duy nhất của trang. --}}
         <h1>{{ $product->name }}</h1>
 
         @if (filled($product->tagline) && $product->tagline !== $product->name)
-            <p class="hero__tagline">{{ $product->tagline }}</p>
-        @endif
-
-        @if ($lede)
-            <p class="hero__lede">{{ $lede }}</p>
+            <p class="pdp-summary__tagline">{{ $product->tagline }}</p>
         @endif
     </div>
 
-    @php
-        // "Giá tháng 12/2026" khớp quảng cáo "Giá … Tháng 12" và tự đổi khi
-        // sang tháng. Phụ kiện / tắt tính năng thì giữ nhãn cũ.
-        $monthly = \App\Support\MonthlyOffer::appliesTo($product);
-    @endphp
-    <div class="hero__commerce">
+    <div class="pdp-price">
         @if ($priceNow)
-            {{-- Con số rút gọn giúp đọc nhanh; giá đầy đủ vẫn nằm ở phần phiên bản. --}}
-            <div class="hero__price">
-                <span class="hero__price-label">{{ $monthly ? 'Giá '.\App\Support\MonthlyOffer::long() : 'Giá khởi điểm' }}</span>
-                <span class="hero__price-now">{{ catalog_money_short($priceNow) }}</span>
-                @if ($priceWas && $priceWas > $priceNow)
-                    <span class="hero__price-was">{{ catalog_money_short($priceWas) }}</span>
-                @endif
-            </div>
-        @elseif ($monthly)
-            {{-- Chưa có giá: vẫn nói đúng tháng, không bao giờ in "0 đ". --}}
-            <div class="hero__price">
-                <span class="hero__price-label">Giá {{ \App\Support\MonthlyOffer::long() }}</span>
-                <span class="hero__price-now">Liên hệ báo giá</span>
-            </div>
-        @endif
-
-        @php
-            // Ưu đãi người bán nhập ở admin "Ưu đãi tháng"; hết hạn là tự ẩn.
-            $heroOffers = $monthly ? \App\Support\MonthlyOffer::offersFor($product) : [];
-        @endphp
-        @if ($heroOffers)
-            <ul class="hero__offers" aria-label="Ưu đãi đang áp dụng">
-                @foreach ($heroOffers as $offer)
-                    <li class="hero__offer">
-                        <span>{{ $offer['text'] }}</span>
-                        <span class="hero__offer-until">đến {{ $offer['until'] }}</span>
-                    </li>
-                @endforeach
-            </ul>
-        @endif
-
-        <div class="hero__cta-cluster">
-            <div class="hero__actions">
-                @if (Route::has('booking'))
-                    <a class="btn btn--accent" href="{{ route('booking', ['xe' => $product->slug]) }}">
-                        <span>{{ catalog_label('cta.deposit') }}</span>
-                        <span class="hero__action-icon" aria-hidden="true">→</span>
-                    </a>
-                    <a class="btn btn--ghost"
-                       href="{{ route('booking', ['xe' => $product->slug, 'hinh-thuc' => 'dat-lich-lai-thu']) }}">Đăng ký lái thử</a>
-                @else
-                    @foreach ($heroForms ?? [] as $i => $hf)
-                        <a class="btn {{ $i === 0 ? 'btn--accent' : 'btn--ghost' }}" href="#form-{{ $hf->key }}">{{ $hf->name }}</a>
-                    @endforeach
-                @endif
-            </div>
-
-            {{-- Khách vào từ quảng cáo hay xem giá xong là đi. Lời mời cụ thể
-                 "nhận bảng lăn bánh qua Zalo" cho họ lý do liên hệ, một chạm là
-                 mở Zalo. Link zalo.me nên frontend.js tự đếm làm chuyển đổi.
-                 $zaloUrl dựng sẵn ở product.blade.php. --}}
-            @php $heroZalo = $monthly ? ($zaloUrl ?? null) : null; @endphp
-            @if ($heroZalo || filled($heroHotline ?? null))
-                <div class="hero__contact-row">
-                    @if ($heroZalo)
-                        <a class="hero__zalo" href="{{ $heroZalo }}" target="_blank" rel="noopener noreferrer">
-                            <span class="hero__zalo-mark" aria-hidden="true">Zalo</span>
-                            <span>Nhận bảng lăn bánh qua Zalo</span>
-                        </a>
-                    @endif
-
-                    @if (filled($heroHotline ?? null))
-                        <a class="hero__support" href="tel:{{ preg_replace('/\s+/', '', $heroHotline) }}"
-                           aria-label="Gọi tư vấn {{ $heroHotline }}">
-                            <span>Cần tư vấn nhanh?</span>
-                            <strong>{{ $heroHotline }}</strong>
-                        </a>
-                    @endif
-                </div>
+            <span class="pdp-price__label">
+                {{-- "Giá tháng 12/2026" khớp chữ quảng cáo "Giá … Tháng 12". --}}
+                {{ $monthly ? 'Giá '.\App\Support\MonthlyOffer::long() : 'Giá khởi điểm' }}
+            </span>
+            <strong class="pdp-price__now">@if ($trimList->count() > 1)<small>từ</small> @endif{{ catalog_money_short($priceNow) }}</strong>
+            @if ($priceListed)
+                <span class="pdp-price__listed">Niêm yết <s>{{ catalog_money_short($priceListed) }}</s></span>
             @endif
-        </div>
+            <span class="pdp-price__note">Chưa gồm phí lăn bánh (trước bạ, biển số, bảo hiểm…)</span>
+        @else
+            <span class="pdp-price__label">{{ $monthly ? 'Giá '.\App\Support\MonthlyOffer::long() : 'Giá bán' }}</span>
+            <strong class="pdp-price__now">Liên hệ báo giá</strong>
+        @endif
     </div>
 
-    @if ($quickQuote ?? null)
-        @include('frontend.partials.quick-quote')
+    <div class="pdp-summary__actions">
+        @if (Route::has('booking'))
+            <a class="btn btn--accent" href="{{ $quoteUrl }}">{{ catalog_label('cta.quote', 'Nhận giá lăn bánh') }}</a>
+            <a class="btn btn--outline" href="{{ $testDriveUrl }}">Đăng ký lái thử</a>
+        @else
+            @foreach ($forms as $i => $hf)
+                <a class="btn {{ $i === 0 ? 'btn--accent' : 'btn--outline' }}" href="#form-{{ $hf->key }}">{{ $hf->name }}</a>
+            @endforeach
+        @endif
+    </div>
+
+    @if ($trimList->count() > 1 && $showVariants)
+        <a class="pdp-trimline" href="#phien-ban">
+            <span class="pdp-trimline__count">{{ $trimList->count() }} phiên bản</span>
+            <span class="pdp-trimline__list">
+                @foreach ($trimList as $v)
+                    <span>{{ $shortName($v) }}@if ($v->price) <b>{{ catalog_money_short($v->price) }}</b>@endif</span>
+                @endforeach
+            </span>
+            <span class="pdp-trimline__go">So sánh <span aria-hidden="true">↓</span></span>
+        </a>
+    @endif
+
+    @if ($facts->isNotEmpty())
+        <dl class="pdp-facts">
+            @foreach ($facts as $f)
+                <div>
+                    <dt>{{ $f['label'] }}</dt>
+                    <dd>{{ $f['value'] }}@if ($f['unit']) <small>{{ $f['unit'] }}</small>@endif</dd>
+                </div>
+            @endforeach
+        </dl>
+    @endif
+
+    {{-- Nhóm phụ: Gọi và Zalo. Link zalo.me / tel: nên frontend.js vẫn tự
+         đếm chuyển đổi như trước. --}}
+    @if ($zaloUrl || filled($hotline))
+        <p class="pdp-contact">
+            <span>Hỏi nhanh:</span>
+            @if (filled($hotline))
+                <a href="tel:{{ preg_replace('/\s+/', '', $hotline) }}">Gọi {{ $hotline }}</a>
+            @endif
+            @if ($zaloUrl)
+                <a class="{{ $monthly ? 'hero__zalo' : '' }}" href="{{ $zaloUrl }}" target="_blank" rel="noopener noreferrer">{{ $monthly ? 'Nhận bảng lăn bánh qua Zalo' : 'Nhắn Zalo' }}</a>
+            @endif
+        </p>
+    @endif
+
+    {{-- Lời dẫn dài (hero.lede) xuống cuối cột: không đẩy giá và nút. --}}
+    @if (filled(data_get($product->hero, 'lede')))
+        <p class="pdp-summary__lede">{{ data_get($product->hero, 'lede') }}</p>
+    @endif
+
+    @if ($heroOffers)
+        <ul class="pdp-offers" aria-label="Ưu đãi đang áp dụng">
+            @foreach ($heroOffers as $offer)
+                <li>
+                    <span>{{ $offer['text'] }}</span>
+                    <small>Chương trình đến {{ $offer['until'] }}</small>
+                </li>
+            @endforeach
+        </ul>
     @endif
 </div>

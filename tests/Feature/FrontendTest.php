@@ -116,7 +116,7 @@ class FrontendTest extends TestCase
             ->assertSee('data-story-cta', false)
             ->assertSee('Lexus GX 550')
             ->assertSee('<h1>Lexus GX 550</h1>', false)
-            ->assertSee('class="hero__tagline">Bản lĩnh chinh phục</p>', false)
+            ->assertSee('class="pdp-summary__tagline">Bản lĩnh chinh phục</p>', false)
             ->assertSee('5,99 tỷ')              // hero dùng giá rút gọn
             ->assertSee('349')
             ->assertSee('Công suất')
@@ -126,9 +126,9 @@ class FrontendTest extends TestCase
             ->assertSee('3.445 cm³')
             ->assertSee('catalog/hero/gx550.webp')
             ->assertSee('catalog/hero/gx550-mobile.webp')
-            ->assertSee('data-swatch-fallback', false) // chưa có ảnh màu thì dùng hero, không để sân khấu trống
-            ->assertSee('Màu tham khảo')
-            ->assertSee('Cuộn để khám phá')
+            ->assertSee('data-hero-colors', false) // màu xe nằm ngay dưới ảnh xe ở màn đầu
+            ->assertSee('Chưa có ảnh màu này', false) // màu chưa có ảnh: nói rõ, không tô màu giả
+            ->assertSee('Nhận giá lăn bánh')     // nút chính màn đầu
             ->assertSee('https://example.com/gx550-brochure.pdf')
             ->assertSee('<link rel="canonical"', false);
     }

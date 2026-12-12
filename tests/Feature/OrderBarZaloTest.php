@@ -25,7 +25,7 @@ class OrderBarZaloTest extends TestCase
 
         $bar = $this->orderBar();
 
-        $this->assertStringContainsString('class="btn btn--outline order-bar__zalo"', $bar);
+        $this->assertStringContainsString('class="order-bar__zalo"', $bar);
         $this->assertStringContainsString('href="https://zalo.me/0769382555"', $bar);
     }
 

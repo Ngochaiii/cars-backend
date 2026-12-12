@@ -147,6 +147,53 @@
         render();
     }
 
+    /* ── Màu xe ngay dưới ảnh ở màn đầu trang xe ─────────────────────── */
+    /* Màu có ảnh riêng: thay ảnh tại chỗ (khung tỉ lệ cố định nên không
+       nhảy). Màu chưa có ảnh: giữ ảnh, nói rõ ảnh đang là màu khác — không
+       tô màu giả. Tắt JS: dãy màu vẫn hiện tên khi rê/đọc màn hình. */
+    function initHeroColors(root) {
+        var chips = root.querySelectorAll('[data-hero-color]');
+        var stage = root.querySelector('[data-hero-colors-stage]');
+        var img = stage && stage.querySelector('img');
+        var source = stage && stage.querySelector('picture source');
+        var name = root.querySelector('[data-hero-color-name]');
+        var note = root.querySelector('[data-hero-color-note]');
+        if (!chips.length || !img) return;
+
+        var original = {
+            src: img.getAttribute('src'),
+            srcset: img.getAttribute('srcset') || '',
+            mobile: source ? source.getAttribute('srcset') : null
+        };
+
+        root.addEventListener('click', function (e) {
+            var chip = e.target.closest('[data-hero-color]');
+            if (!chip) return;
+
+            for (var i = 0; i < chips.length; i++) {
+                chips[i].setAttribute('aria-pressed', chips[i] === chip ? 'true' : 'false');
+            }
+
+            var src = chip.dataset.heroColorSrc;
+            if (src) {
+                // Ảnh mobile riêng (<source>) là ảnh hero gốc — thay luôn để
+                // điện thoại cũng thấy đúng màu vừa chọn.
+                if (source) source.setAttribute('srcset', src);
+                if (chip.dataset.heroColorSrcset) img.setAttribute('srcset', chip.dataset.heroColorSrcset);
+                else img.removeAttribute('srcset');
+                img.src = src;
+            } else {
+                img.src = original.src;
+                if (original.srcset) img.setAttribute('srcset', original.srcset);
+                if (source && original.mobile) source.setAttribute('srcset', original.mobile);
+            }
+
+            if (name) name.textContent = chip.dataset.heroColor;
+            if (note) note.hidden = !!src;
+            img.alt = (img.alt.split(' màu ')[0]) + ' màu ' + chip.dataset.heroColor;
+        });
+    }
+
     /* ── Bộ chọn màu ở trang chi tiết ────────────────────────────────── */
     function initSwatches(root) {
         var chips = root.querySelectorAll('[data-swatch]');
@@ -838,6 +885,35 @@
         updateScrollState();
         window.addEventListener('scroll', requestScrollUpdate, { passive: true });
         window.addEventListener('resize', requestScrollUpdate);
+
+        /* Nhảy mục: tiêu đề không chui dưới header + thanh mục dính. Đo thật
+           thay vì đoán, vì header đổi cao giữa desktop và điện thoại. */
+        function setAnchorOffset() {
+            var off = 0;
+            var header = document.querySelector('.site-header');
+            if (header && getComputedStyle(header).position !== 'static') off += header.getBoundingClientRect().height;
+            if (nav) off += nav.getBoundingClientRect().height;
+            document.documentElement.style.scrollPaddingTop = Math.round(off + 12) + 'px';
+        }
+        setAnchorOffset();
+        window.addEventListener('resize', setAnchorOffset);
+
+        /* Link cũ trỏ vào một mục ảnh đã gộp vào thư viện (#noi-that…): mở
+           đúng tab chứa neo đó rồi mới cuộn tới. */
+        function openFromHash() {
+            var id = decodeURIComponent(location.hash.slice(1));
+            var el = id && document.getElementById(id);
+            var panel = el && el.closest('[data-tab-panel]');
+            if (!panel || !panel.hidden) return;
+            var lib = panel.closest('[data-tabs]');
+            var idx = Array.prototype.indexOf.call(lib.querySelectorAll('[data-tab-panel]'), panel);
+            var tab = lib.querySelectorAll('[data-tab]')[idx];
+            if (!tab) return;
+            tab.click();
+            requestAnimationFrame(function () { el.scrollIntoView(); });
+        }
+        openFromHash();
+        window.addEventListener('hashchange', openFromHash);
     }
 
     /* ── Tiêu đề hiện theo từng dòng ─────────────────────────────────
@@ -1290,6 +1366,7 @@
         document.querySelectorAll('[data-hero]').forEach(initHero);
         document.querySelectorAll('[data-disc]').forEach(initDiscovery);
         document.querySelectorAll('[data-swatches]').forEach(initSwatches);
+        document.querySelectorAll('[data-hero-colors]').forEach(initHeroColors);
         document.querySelectorAll('[data-gallery]').forEach(initGallery);
         document.querySelectorAll('[data-tabs]').forEach(initTabs);
         document.querySelectorAll('.booking').forEach(initBooking);

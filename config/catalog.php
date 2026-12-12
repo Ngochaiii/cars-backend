@@ -49,6 +49,9 @@ return [
         'cta' => [
             'deposit' => 'Báo giá',
             'test_drive' => 'Lái thử',
+            // Nút chính ở trang chi tiết xe: cùng luồng /dat-coc như "Báo giá",
+            // chỉ nói rõ khách nhận được gì.
+            'quote' => 'Nhận giá lăn bánh',
         ],
     ],
 
@@ -367,6 +370,36 @@ return [
         // trang qua mục kiểu `form` (VD "dat-lich-lai-thu" gắn tự động cho
         // mọi xe trong BrandSeeder) thì không lặp lại ở đây. [] = không hiện.
         'product_forms' => ['dang-ky-tu-van'],
+
+        /*
+        | Bố cục trang chi tiết xe — một khuôn cho mọi xe, khác nhau theo dữ liệu.
+        |
+        | Mục tự đặt (sections) được xếp vào 5 nhóm:
+        |   overview (Tổng quan) · media (Màu & ảnh) · specs (Thông số) · advice (Tư vấn)
+        | theo `section_groups` (kiểu mục → nhóm). Kiểu không khai rơi vào media.
+        |
+        | Mục ảnh thuần (layout trong `library_layouts`) có tiêu đề khớp từ khoá
+        | ở `library_groups` thì gộp vào MỘT thư viện có tab, ảnh trùng bị bỏ.
+        | Mục kể chuyện (tabs, split, hotspot, 360…) không gộp — giữ nguyên.
+        */
+        'product_page' => [
+            'section_groups' => [
+                'notice' => 'overview',
+                'text' => 'specs',
+                'table' => 'specs',
+                'faq' => 'advice',
+                'form' => 'advice',
+            ],
+            'library_layouts' => ['carousel', 'gallery', 'cols-2', 'cols-3', 'cols-4'],
+            // Nhãn tab => từ khoá trong tiêu đề mục (không phân biệt hoa thường).
+            // Thứ tự ở đây là thứ tự kiểm tra; tab hiện theo thứ tự mục gặp trước.
+            'library_groups' => [
+                'Ảnh showroom' => ['showroom', 'thực tế', 'ngoài đời'],
+                'Nội thất' => ['nội thất', 'khoang lái', 'khoang cabin'],
+                'Ngoại thất' => ['ngoại thất', 'thiết kế'],
+                'Thư viện' => ['thư viện', 'hình ảnh'],
+            ],
+        ],
 
         // Ô "Nhận báo giá lăn bánh" (chỉ tên + số điện thoại) ngay dưới giá ở
         // đầu trang chi tiết, gửi vào form có khoá này. null = ẩn ô.

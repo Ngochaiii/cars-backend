@@ -1,12 +1,16 @@
 {{--
-    Trang chi tiết mặt hàng — bám bố cục bản thiết kế:
+    Trang chi tiết xe — một khuôn cho mọi xe, năm nhóm theo thứ tự mua:
 
-      hero tối · chỉ số nổi bật · phiên bản · bảng màu · mục tự đặt ·
-      thông số · so sánh chi phí · form · thanh đặt cọc dính đáy
+      Tổng quan → Phiên bản & chi phí → Màu & ảnh thực tế → Thông số → Tư vấn
 
-    Khối nào thiếu dữ liệu thì tự ẩn, không để trang hở mảng trống.
+    Xe khác nhau chỉ vì dữ liệu khác nhau. Nhóm nào thiếu dữ liệu thì không
+    dựng, và menu nhảy mục cũng không có link tới nó. Cách xếp mục tự đặt vào
+    nhóm nằm ở App\Support\ProductPage + config catalog.frontend.product_page.
 
-    Biến: $product · $sections · $forms · $fuelCalc
+    Id cũ (#tong-quan, #mau-xe, #phien-ban, #thong-so, #tra-gop, #cau-chuyen,
+    id theo tiêu đề mục) vẫn còn, link từ quảng cáo và bài viết không gãy.
+
+    Biến: $product · $sections · $forms · $fuelCalc · $loan · $quickQuote
 --}}
 @extends('frontend.layout', [
     // Title/description có tháng hiện tại để khớp quảng cáo "… Tháng 12" —
@@ -22,46 +26,82 @@
 
 @section('content')
     @php
-        $defaultVariant = $product->variants->firstWhere('is_default', true) ?? $product->variants->first();
-        $heroImage      = catalog_image(data_get($product->hero, 'src'));
-        // Khối mở đầu có tiêu đề RIÊNG, không lặp lại tagline ở bảng thông tin
-        // ngay dưới hero — bản thiết kế dùng hai câu khác nhau.
-        $introTitle     = data_get($product->hero, 'intro_title');
-        $intro          = data_get($product->hero, 'intro_body') ?: data_get($product->seo, 'description');
-        $orderForm      = $forms->first();
+        $page = new \App\Support\ProductPage($product, $sections);
+        $groups = $page->groups();
+        $heroImage = $page->heroImage();
+        $priceFrom = $page->priceFrom();
 
-        // Ưu tiên brochure riêng của xe, sau đó mới lùi về link chung.
-        $brochure       = $product->brochure_url ?: catalog_setting('brochure_url');
-        $hotline        = catalog_setting('hotline');
+        // Khối mở đầu có tiêu đề RIÊNG, không lặp lại tagline ở màn đầu.
+        $introTitle = data_get($product->hero, 'intro_title');
+        $intro = data_get($product->hero, 'intro_body') ?: data_get($product->seo, 'description');
+
+        $showColors = catalog_feature('options') && $product->options->isNotEmpty();
+        $showVariants = catalog_feature('variants') && $product->variants->isNotEmpty();
+        $specRows = collect((array) $product->specs)->flatMap(fn ($g) => $g['rows'] ?? [])
+            ->filter(fn ($r) => filled($r['label'] ?? null) && filled($r['value'] ?? null));
+        $specFacts = $specRows->isEmpty() ? $page->facts() : collect();
+        $hasSpecMedia = filled($product->spec_images) || filled($product->spec_pdf);
+        $hasSpecBlock = $specRows->isNotEmpty() || $hasSpecMedia || $specFacts->isNotEmpty();
+        if (! catalog_feature('specs')) {
+            // Tắt khối thông số thì mục chữ/bảng tự đặt vẫn phải hiện ở đâu đó.
+            $groups['media'] = array_merge($groups['media'], $groups['specs']);
+            $groups['specs'] = [];
+            $hasSpecBlock = false;
+        }
+        $showSpecs = $hasSpecBlock || filled($groups['specs']);
+
+        $showCost = $showVariants || $priceFrom || $loan || $fuelCalc || ($quickQuote ?? null);
+        // Màu xe hiện ngay dưới ảnh xe ở màn đầu; chỉ lùi về thư viện ảnh khi
+        // màn đầu không có ảnh tĩnh để đổi màu.
+        $colorsInHero = $showColors && ! $page->isVideo() && $page->heroImage();
+        $colorsInLibrary = $showColors && ! $colorsInHero;
+        $showMedia = $colorsInLibrary || filled($groups['library']) || filled($groups['media']);
+        $showAdvice = $forms->isNotEmpty() || filled($groups['advice']);
+
+        $testDriveForm = $forms->firstWhere('key', 'dat-lich-lai-thu');
+        $orderForm = $forms->first();
+        $brochure = $product->brochure_url ?: catalog_setting('brochure_url');
+        $hotline = catalog_setting('hotline');
         // Cùng quy tắc với nút Zalo nổi (floating-contact): khai số thì dựng
         // link zalo.me, khai sẵn đường dẫn thì giữ nguyên.
-        $zalo           = trim((string) catalog_setting('zalo'));
-        $zaloUrl        = $zalo === '' ? null
+        $zalo = trim((string) catalog_setting('zalo'));
+        $zaloUrl = $zalo === '' ? null
             : (preg_match('#^https?://#', $zalo) ? $zalo : 'https://zalo.me/'.preg_replace('/\D+/', '', $zalo));
-        $bookingUrl    = Route::has('booking')
+
+        // "Nhận giá lăn bánh" đi đúng luồng /dat-coc như nút "Báo giá" cũ —
+        // cùng form, cùng nơi nhận khách, cùng chuyển đổi Google Ads.
+        $quoteUrl = Route::has('booking')
             ? route('booking', ['xe' => $product->slug])
-            : ($orderForm ? '#form-'.$orderForm->key : '#dang-ky-tu-van');
-        $testDriveUrl   = Route::has('booking')
+            : ($orderForm ? '#form-'.$orderForm->key : null);
+        $testDriveUrl = Route::has('booking')
             ? route('booking', ['xe' => $product->slug, 'hinh-thuc' => 'dat-lich-lai-thu'])
-            : $bookingUrl;
+            : ($testDriveForm ? '#form-'.$testDriveForm->key : null);
+        $bookingUrl = $quoteUrl;
+
+        // Menu nhảy mục sinh từ đúng những nhóm đang dựng.
+        $navItems = array_filter([
+            ['tong-quan', 'Tổng quan'],
+            $showCost ? ['chi-phi', $product->variants->count() > 1 ? 'Phiên bản & giá' : 'Giá & chi phí'] : null,
+            $showMedia ? ['hinh-anh', $colorsInLibrary ? 'Màu & ảnh' : 'Hình ảnh'] : null,
+            $showSpecs ? ['thong-so', 'Thông số'] : null,
+            $showAdvice ? ['tu-van', 'Tư vấn'] : null,
+        ]);
     @endphp
 
-    <article class="product-story" data-product-story>
-        <nav class="product-nav" aria-label="Điều hướng trang xe" data-product-nav>
+    <article class="product-story pdp" data-product-story>
+        <nav class="product-nav" aria-label="Các mục của trang {{ $product->name }}" data-product-nav>
             <div class="wrap product-nav__inner">
                 <a class="product-nav__name" href="#tong-quan">{{ $product->name }}</a>
                 <div class="product-nav__links">
-                    <a href="#tong-quan">Tổng quan</a>
-                    @if ($product->options->isNotEmpty())<a href="#mau-xe">Màu xe</a>@endif
-                    @if ($product->variants->isNotEmpty())<a href="#phien-ban">Phiên bản</a>@endif
-                    @if (filled($product->specs))<a href="#thong-so">Thông số</a>@endif
-                    @if ($loan)<a href="#tra-gop">Trả góp</a>@endif
+                    @foreach ($navItems as [$id, $label])
+                        <a href="#{{ $id }}">{{ $label }}</a>
+                    @endforeach
                 </div>
-                <a class="btn btn--accent btn--sm" href="{{ $bookingUrl }}">{{ catalog_label('cta.deposit') }}</a>
             </div>
         </nav>
-        {{-- ── Hero ───────────────────────────────────────────────────── --}}
-        @include('frontend.partials.hero', ['product' => $product, 'heroForms' => $forms])
+
+        {{-- ══ 1. Tổng quan ═══════════════════════════════════════════════ --}}
+        @include('frontend.partials.hero')
 
         <div class="wrap">
             <ol class="breadcrumb">
@@ -74,9 +114,8 @@
             </ol>
         </div>
 
-        {{-- ── Đoạn mở đầu (lấy từ mô tả SEO, không có thì bỏ) ────────── --}}
         @if (filled($intro) || filled($introTitle))
-            <section class="intro" id="cau-chuyen">
+            <section class="intro pdp-intro" id="cau-chuyen">
                 @if (filled($introTitle))
                     <h2>{{ $introTitle }}</h2>
                 @endif
@@ -86,131 +125,147 @@
             </section>
         @endif
 
-        {{-- ── Chỉ số nổi bật ─────────────────────────────────────────── --}}
-        @if (catalog_feature('highlights') && filled($product->highlights))
-            <div class="wrap kpi-strip">
-                @include('frontend.partials.highlights', ['highlights' => $product->highlights])
+        @include('frontend.partials.sections', ['sections' => $groups['overview']])
+
+        {{-- ══ 2. Phiên bản & chi phí ═════════════════════════════════════ --}}
+        @if ($showCost)
+            <div class="pdp-group" id="chi-phi">
+                <section class="section pdp-cost story-section" id="phien-ban" data-story-section>
+                    <div class="wrap">
+                        <div class="section__head">
+                            <h2>{{ $product->variants->count() > 1 ? 'Phiên bản và giá '.$product->name : 'Giá '.$product->name }}</h2>
+                            <p>Giá bán tại đại lý. Giá lăn bánh gồm thêm phí trước bạ, biển số, đăng kiểm và bảo hiểm, tính theo nơi đăng ký.</p>
+                        </div>
+
+                        @if ($showVariants || $priceFrom)
+                            @include('frontend.partials.variants')
+                        @endif
+
+                        @if ($quickQuote ?? null)
+                            <div class="pdp-quote" id="nhan-gia">
+                                @include('frontend.partials.quick-quote')
+                            </div>
+                        @endif
+                    </div>
+                </section>
+
+                @if ($loan)
+                    <section class="section story-section pdp-sub" id="tra-gop" data-story-section>
+                        <div class="wrap">
+                            <div class="section__head">
+                                <h2>Trả góp {{ $product->name }}</h2>
+                                <p>Ước tính khoản vay và lãi theo dư nợ giảm dần. Số liệu tham khảo, ngân hàng duyệt mới là số chính thức.</p>
+                            </div>
+                            @include('frontend.partials.loan-calculator', ['product' => $product, 'loan' => $loan])
+                        </div>
+                    </section>
+                @endif
+
+                @if (catalog_feature('fuel_calc') && $fuelCalc)
+                    <section class="section story-section pdp-sub" id="chi-phi-sac" data-story-section>
+                        <div class="wrap">
+                            <div class="section__head">
+                                <h2>Chi phí sạc so với xe xăng</h2>
+                                <p>Số liệu tham khảo, không phải báo giá chính thức.</p>
+                            </div>
+                            @include('frontend.partials.fuel-calculator', ['product' => $product, 'fuelCalc' => $fuelCalc])
+                        </div>
+                    </section>
+                @endif
             </div>
         @endif
 
-        {{-- ── Bảng màu ───────────────────────────────────────────────── --}}
-        @if (catalog_feature('options') && $product->options->isNotEmpty())
-            <section class="section product-colors block--tint story-section" id="mau-xe" data-story-section>
-                <div class="wrap" style="text-align:center">
-                    <div class="section__head section__head--center">
-                        <span class="eyebrow">Cá nhân hóa chiếc xe của bạn</span>
-                        <h2>Chọn màu {{ $product->name }}</h2>
-                    </div>
-                    @include('frontend.partials.options', ['options' => $product->options, 'product' => $product])
-                </div>
-            </section>
-        @endif
-
-        @if (catalog_feature('variants') && $product->variants->isNotEmpty())
-            <section class="section product-trims story-section" id="phien-ban" data-story-section>
-                <div class="wrap">
-                    <div class="section__head section__head--center">
-                        <span class="eyebrow">Giá bán và lựa chọn</span>
-                        <h2>Phiên bản {{ $product->name }}</h2>
-                        <p>Chọn phiên bản phù hợp với nhu cầu di chuyển và ngân sách của bạn.</p>
-                    </div>
-                    @include('frontend.partials.variants', [
-                        'variants' => $product->variants,
-                        'product' => $product,
-                        'bookingUrl' => $bookingUrl,
-                    ])
-                </div>
-            </section>
-        @endif
-
-        {{-- Phần biến thiên: các mục do người nhập tự đặt tên. --}}
-        @include('frontend.partials.sections', ['sections' => $sections])
-
-        {{-- ── Thông số kỹ thuật ──────────────────────────────────────── --}}
-        @php
-            // Ba cách khai thông số độc lập nhau — chỉ cần một cái có dữ liệu
-            // là khối phải hiện, nếu không ảnh/PDF vừa tải lên sẽ biến mất.
-            $coSpecMedia = filled($product->spec_images) || filled($product->spec_pdf);
-        @endphp
-        @if (catalog_feature('specs') && (filled($product->specs) || $coSpecMedia))
-            <section class="section product-specs story-section" id="thong-so" data-story-section>
-                <div class="wrap">
-                    <div class="section__head"><h2>{{ catalog_label('specs') }}</h2></div>
-                    @if (filled($product->specs))
-                        @include('frontend.partials.specs', [
-                            'specs' => $product->specs,
-                            'notes' => $product->spec_notes ?? [],
-                        ])
-                    @endif
-
-                    @include('frontend.partials.spec-media', [
-                        'specImages' => $product->spec_images ?? [],
-                        'specPdf' => $product->spec_pdf,
-                        'specPdfLabel' => $product->spec_pdf_label,
-                    ])
-
-                    {{-- Hàng nút dưới bảng, như thiết kế. Brochure chỉ hiện
-                         khi có link thật — nhãn không kèm link là nút chết. --}}
-                    @if ($brochure || $orderForm)
-                        <div class="spec-actions">
-                            @if ($brochure)
-                                <a class="btn btn--outline-accent" href="{{ $brochure }}" rel="noopener" target="_blank">Tải brochure</a>
-                            @endif
-                            @if ($orderForm)
-                                <a class="btn btn--accent" href="#form-{{ $orderForm->key }}">{{ $orderForm->name }}</a>
-                            @endif
+        {{-- ══ 3. Màu & ảnh thực tế ═══════════════════════════════════════ --}}
+        @if ($showMedia)
+            <div class="pdp-group" id="hinh-anh">
+                @if ($colorsInLibrary || filled($groups['library']))
+                    <section class="section pdp-media story-section block--tint" @if ($colorsInLibrary) id="mau-xe" @endif data-story-section>
+                        <div class="wrap">
+                            <div class="section__head">
+                                <h2>{{ $colorsInLibrary ? 'Màu xe và ảnh thực tế' : 'Ảnh thực tế' }}</h2>
+                            </div>
+                            @include('frontend.partials.product-library', ['library' => $groups['library'], 'colorsInLibrary' => $colorsInLibrary])
                         </div>
-                    @endif
+                    </section>
+                @endif
 
-                    <p class="specs__note">
-                        (*) Thông số và hình ảnh mang tính minh họa. Quãng đường di chuyển tính theo chu trình
-                        kiểm định, thực tế thay đổi tùy tốc độ, nhiệt độ, địa hình, tải trọng và thói quen lái.
-                    </p>
-                </div>
-            </section>
+                @include('frontend.partials.sections', ['sections' => $groups['media']])
+            </div>
         @endif
 
-        {{-- ── So sánh chi phí nhiên liệu ─────────────────────────────── --}}
-        @if (catalog_feature('fuel_calc') && $fuelCalc)
-            <section class="section block--tint story-section" data-story-section>
-                <div class="wrap">
-                    <div class="section__head">
-                        <h2>So sánh giữa {{ $product->name }} và xe động cơ đốt trong</h2>
-                        <p>Số liệu tham khảo, không phải báo giá chính thức.</p>
+        {{-- ══ 4. Thông số ════════════════════════════════════════════════ --}}
+        @if ($showSpecs)
+            <div class="pdp-group" id="thong-so">
+                @if ($hasSpecBlock)
+                <section class="section product-specs story-section" data-story-section>
+                    <div class="wrap">
+                        <div class="section__head"><h2>{{ catalog_label('specs') }} {{ $product->name }}</h2></div>
+
+                        @if ($specRows->isNotEmpty())
+                            @include('frontend.partials.specs', [
+                                'specs' => $product->specs,
+                                'notes' => $product->spec_notes ?? [],
+                            ])
+                        @elseif ($specFacts->isNotEmpty())
+                            {{-- Chưa có bảng thông số dạng chữ: dùng các chỉ số
+                                 nổi bật đã kiểm, bảng ảnh/PDF bên dưới là tài
+                                 liệu đầy đủ. --}}
+                            <dl class="spec-flat">
+                                @foreach ($specFacts as $f)
+                                    <div><dt>{{ $f['label'] }}</dt><dd>{{ $f['value'] }} {{ $f['unit'] }}</dd></div>
+                                @endforeach
+                            </dl>
+                        @endif
+
+                        @if ($hasSpecMedia)
+                            <h3 class="pdp-ref">Tài liệu tham khảo</h3>
+                            @include('frontend.partials.spec-media', [
+                                'specImages' => $product->spec_images ?? [],
+                                'specPdf' => $product->spec_pdf,
+                                'specPdfLabel' => $product->spec_pdf_label,
+                            ])
+                        @endif
+
+                        @if ($brochure)
+                            <div class="spec-actions">
+                                <a class="btn btn--outline-accent" href="{{ $brochure }}" rel="noopener" target="_blank">Tải brochure</a>
+                            </div>
+                        @endif
+
+                        <p class="specs__note">
+                            (*) Thông số và hình ảnh mang tính minh họa. Quãng đường di chuyển tính theo chu trình
+                            kiểm định, thực tế thay đổi tùy tốc độ, nhiệt độ, địa hình, tải trọng và thói quen lái.
+                        </p>
                     </div>
-                    @include('frontend.partials.fuel-calculator', ['product' => $product, 'fuelCalc' => $fuelCalc])
-                </div>
-            </section>
+                </section>
+                @endif
+
+                @include('frontend.partials.sections', ['sections' => $groups['specs']])
+            </div>
         @endif
 
-        {{-- ── Trả góp ────────────────────────────────────────────────── --}}
-        @if ($loan)
-            <section class="section story-section" id="tra-gop" data-story-section>
-                <div class="wrap">
-                    <div class="section__head">
-                        <h2>Trả góp {{ $product->name }}</h2>
-                        <p>Ước tính khoản vay và lãi theo dư nợ giảm dần.</p>
-                    </div>
-                    @include('frontend.partials.loan-calculator', ['product' => $product, 'loan' => $loan])
-                </div>
-            </section>
+        {{-- ══ 5. Tư vấn ══════════════════════════════════════════════════ --}}
+        @if ($showAdvice)
+            <div class="pdp-group" id="tu-van">
+                @include('frontend.partials.sections', ['sections' => $groups['advice']])
+
+                {{-- Form(s) cuối trang: khoá khai ở config('catalog.frontend.product_forms'). --}}
+                @foreach ($forms as $f)
+                    <section class="section product-lead story-section" data-story-section>
+                        <div class="wrap">
+                            <div class="section__head" style="text-align:center">
+                                <h2>{{ $f->name }}</h2>
+                                <p style="margin-inline:auto">{{ $f->description ?: 'Để lại thông tin, tư vấn viên sẽ liên hệ lại.' }}</p>
+                            </div>
+                            @include('frontend.partials.lead-form', ['form' => $f, 'product' => $product])
+                        </div>
+                    </section>
+                @endforeach
+            </div>
         @endif
 
-        {{-- Form(s) cuối trang: khoá khai ở config('catalog.frontend.product_forms'). --}}
-        @foreach ($forms as $f)
-            <section class="section product-lead story-section" data-story-section>
-                <div class="wrap">
-                    <div class="section__head" style="text-align:center">
-                        <h2>{{ $f->name }}</h2>
-                        <p style="margin-inline:auto">{{ $f->description ?: 'Để lại thông tin, tư vấn viên sẽ liên hệ lại.' }}</p>
-                    </div>
-                    @include('frontend.partials.lead-form', ['form' => $f, 'product' => $product])
-                </div>
-            </section>
-        @endforeach
-
-        {{-- ── Thanh đặt cọc dính đáy ─────────────────────────────────── --}}
-        @if ($orderForm || Route::has('booking'))
+        {{-- ── Thanh hành động dính đáy: thanh cố định DUY NHẤT của trang ─── --}}
+        @if ($quoteUrl)
             <div class="order-bar" aria-label="Liên hệ nhanh" data-story-cta>
                 <div class="wrap order-bar__inner">
                     <div class="order-bar__info">
@@ -221,25 +276,29 @@
                         </div>
                         <div>
                             <div class="order-bar__name">{{ $product->name }}</div>
-                            @if ($product->price_from)
-                                <div class="order-bar__price">Từ {{ catalog_money_short($product->price_from) }}</div>
-                            @elseif ($defaultVariant?->price)
-                                <div class="order-bar__price">Từ {{ catalog_money_short($defaultVariant->price) }}</div>
+                            @if ($priceFrom)
+                                <div class="order-bar__price">Giá bán từ {{ catalog_money_short($priceFrom) }}</div>
                             @endif
                         </div>
                     </div>
 
                     <div class="order-bar__actions">
-                        @if (filled($hotline))
-                            <a class="btn btn--outline order-bar__call"
-                               href="tel:{{ preg_replace('/\s+/', '', $hotline) }}">Gọi tư vấn</a>
+                        @if (filled($hotline) || $zaloUrl)
+                            <span class="order-bar__contact">
+                                @if (filled($hotline))
+                                    <a class="order-bar__call" href="tel:{{ preg_replace('/\s+/', '', $hotline) }}"
+                                       aria-label="Gọi {{ $hotline }}">Gọi</a>
+                                @endif
+                                @if ($zaloUrl)
+                                    <a class="order-bar__zalo" href="{{ $zaloUrl }}" target="_blank" rel="noopener noreferrer"
+                                       aria-label="Nhắn Zalo">Zalo</a>
+                                @endif
+                            </span>
                         @endif
-                        @if ($zaloUrl)
-                            <a class="btn btn--outline order-bar__zalo"
-                               href="{{ $zaloUrl }}" target="_blank" rel="noopener noreferrer">Nhắn Zalo</a>
+                        @if ($testDriveUrl)
+                            <a class="btn btn--outline order-bar__test" href="{{ $testDriveUrl }}">Đăng ký lái thử</a>
                         @endif
-                        <a class="btn btn--accent" href="{{ $bookingUrl }}">{{ catalog_label('cta.deposit') }}</a>
-                        <a class="order-bar__test" href="{{ $testDriveUrl }}">Đăng ký lái thử</a>
+                        <a class="btn btn--accent" href="{{ $quoteUrl }}">{{ catalog_label('cta.quote', 'Nhận giá lăn bánh') }}</a>
                     </div>
                 </div>
             </div>

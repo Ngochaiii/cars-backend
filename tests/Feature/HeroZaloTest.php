@@ -41,7 +41,8 @@ class HeroZaloTest extends TestCase
     {
         $html = $this->get('/san-pham/vinfast-vf-6')->assertOk()->getContent();
 
-        $this->assertSame(1, preg_match('/<div class="hero__cta-cluster">.*?<\/div>\s*<\/div>/s', $html, $m), 'Không thấy cụm nút đầu trang');
+        // Lời mời Zalo nằm trong cột thông tin mua xe ở màn đầu.
+        $this->assertSame(1, preg_match('/<div class="pdp-summary">.*?(?=<ol class="breadcrumb">)/s', $html, $m), 'Không thấy cột mua xe đầu trang');
 
         return $m[0];
     }
