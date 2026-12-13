@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Frontend;
 
 use App\Http\Controllers\Controller;
+use App\Jobs\NotifyZalo;
 use App\Jobs\ResolveLeadLocation;
 use App\Models\ContactClick;
 use App\Support\Url;
@@ -51,6 +52,9 @@ class ContactClickController extends Controller
         // Tra khu vực SAU khi trả response, không qua hàng đợi: lượt bấm cần
         // có khu vực ngay cả khi worker hàng đợi không chạy.
         ResolveLeadLocation::dispatchAfterResponse($click);
+
+        // Báo nhóm Zalo: khách bấm gọi / Zalo từ quảng cáo nào, lúc mấy giờ.
+        NotifyZalo::dispatchAfterResponse($click);
 
         return response()->noContent();
     }

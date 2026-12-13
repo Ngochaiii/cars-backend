@@ -22,6 +22,16 @@ return [
         'key' => env('RESEND_API_KEY'),
     ],
 
+    /*
+    | Bot Zalo báo lead mới và lượt bấm gọi / Zalo vào nhóm tư vấn. chat_id
+    | là mã nhóm (zgr-...), lấy bằng getUpdates sau khi @nhắc bot trong nhóm.
+    | Bỏ trống một trong hai thì không gửi.
+    */
+    'zalo_bot' => [
+        'token' => env('ZALO_BOT_TOKEN'),
+        'chat_id' => env('ZALO_BOT_CHAT_ID'),
+    ],
+
     'gemini' => [
         'key' => env('GEMINI_API_KEY'),
         'model' => env('GEMINI_MODEL', 'gemini-3.8-flash'),

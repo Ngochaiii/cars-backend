@@ -44,5 +44,7 @@
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
+        <env name="ZALO_BOT_TOKEN" value=""/>
+        <env name="ZALO_BOT_CHAT_ID" value=""/>
     </php>
 </phpunit>
