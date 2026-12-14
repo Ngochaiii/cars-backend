@@ -124,7 +124,12 @@
 
     {{-- ── Hero carousel ──────────────────────────────────────────────── --}}
     @if ($slides->isNotEmpty())
-        <section class="hero hero--carousel home-hero" data-hero data-home-hero aria-label="Chương trình nổi bật">
+        @php
+            // Slide đầu là banner chỉ ảnh thì gắn sẵn hero--bare-active từ
+            // server — đợi frontend.js gắn thì cả trang giật xuống lúc tải (CLS).
+            $firstBare = $fromBanner && catalog_image($slides->first()->image) && $slides->first()->isBare();
+        @endphp
+        <section class="hero hero--carousel home-hero {{ $firstBare ? 'hero--bare-active' : '' }}" data-hero data-home-hero aria-label="Chương trình nổi bật">
             @foreach ($slides as $i => $slide)
                 @php
                     // Hai nguồn slide dùng chung một khuôn: banner tự khai có

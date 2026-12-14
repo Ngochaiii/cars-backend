@@ -24,6 +24,10 @@ class JsonLd
             'url' => data_get($product->seo, 'canonical') ?: Url::absolute('product', $product->slug),
         ];
 
+        if ($brand = config('catalog.seo.brand')) {
+            $data['brand'] = ['@type' => 'Brand', 'name' => $brand];
+        }
+
         if ($image = data_get($product->seo, 'image') ?: data_get($product->hero, 'src')) {
             $data['image'] = Url::asset($image);
         }

@@ -276,6 +276,18 @@ class SeoTest extends TestCase
         $this->assertSame('VND', $ld['offers']['priceCurrency']);
     }
 
+    public function test_jsonld_san_pham_khai_brand_khi_co_cau_hinh(): void
+    {
+        $product = Product::create(['name' => 'VF 5 Plus', 'slug' => 'vf-5', 'status' => 'published']);
+
+        config(['catalog.seo.brand' => null]);
+        $this->assertArrayNotHasKey('brand', JsonLd::forProduct($product));
+
+        config(['catalog.seo.brand' => 'VinFast']);
+
+        $this->assertSame(['@type' => 'Brand', 'name' => 'VinFast'], JsonLd::forProduct($product)['brand']);
+    }
+
     public function test_jsonld_co_trong_response_chi_tiet_san_pham(): void
     {
         Product::create(['name' => 'GX 550', 'slug' => 'gx-550', 'status' => 'published', 'price_from' => 100]);

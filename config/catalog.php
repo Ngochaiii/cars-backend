@@ -524,6 +524,10 @@ return [
             'dealers', 'services', 'posts.index',
         ],
 
+        // Hãng xe khai vào "brand" của JSON-LD Product (VD "VinFast").
+        // Bỏ trống thì không khai.
+        'brand' => env('SEO_BRAND'),
+
         // Tổ chức đứng sau — dùng cho JSON-LD Organization
         'organization' => [
             // Site của tư vấn bán hàng (không phải đại lý ủy quyền) đặt

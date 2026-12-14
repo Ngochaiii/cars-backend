@@ -73,6 +73,10 @@
         <link rel="icon" href="{{ $favicon }}">
     @endif
 
+    {{-- Gắn class js ngay từ đầu thay vì đợi frontend.js (defer): CSS
+         html.js đổi bố cục carousel, áp muộn là cả trang giật (CLS). --}}
+    <script>document.documentElement.classList.add('js')</script>
+
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet"
