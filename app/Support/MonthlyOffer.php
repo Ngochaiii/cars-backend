@@ -274,6 +274,12 @@ class MonthlyOffer
             return static::fill($title);
         }
 
+        // Người bán tự gõ sẵn "Tháng 12" → không nối thêm lần nữa, chỉ đổi
+        // sang tháng hiện tại để sang tháng mới không bị cũ.
+        if (preg_match('/\btháng \d{1,2}\b(?!\/)/iu', $title)) {
+            return preg_replace('/\btháng \d{1,2}\b(?!\/)/iu', static::short(), $title, 1);
+        }
+
         $suffixed = $title.' – '.static::short();
 
         return mb_strlen($suffixed) <= static::TITLE_MAX ? $suffixed : $title;

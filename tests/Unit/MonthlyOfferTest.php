@@ -83,6 +83,20 @@ class MonthlyOfferTest extends TestCase
         );
     }
 
+    public function test_title_tu_go_san_chu_thang_thi_khong_lap_ma_doi_sang_thang_hien_tai(): void
+    {
+        $this->freeze();
+
+        $this->assertSame(
+            'Giá VinFast VF 7 tại Bắc Giang – Từ 740 triệu – Tháng 12',
+            MonthlyOffer::title($this->car(seoTitle: 'Giá VinFast VF 7 tại Bắc Giang – Từ 740 triệu – Tháng 12'))
+        );
+        $this->assertSame(
+            'Giá VF 7 Tháng 12 tại Bắc Giang',
+            MonthlyOffer::title($this->car(seoTitle: 'Giá VF 7 tháng 11 tại Bắc Giang'))
+        );
+    }
+
     public function test_title_tu_go_qua_dai_thi_giu_nguyen(): void
     {
         $this->freeze();
