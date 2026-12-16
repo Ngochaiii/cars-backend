@@ -338,6 +338,18 @@ class ProductLayoutParityTest extends TestCase
         $this->assertStringNotContainsString('height: clamp(', $bareRules);
     }
 
+    public function test_css_thanh_goi_zalo_hien_ngay_man_dau_tren_dien_thoai(): void
+    {
+        // Khách từ quảng cáo phần lớn dùng điện thoại: nút Gọi/Zalo phải thấy
+        // ngay, không chờ cuộn qua ảnh đầu.
+        $css = (string) file_get_contents(public_path('css/frontend.css'));
+
+        $this->assertMatchesRegularExpression(
+            '/@media \(max-width: 680px\)\s*\{\s*html\.js \.product-story \.order-bar\s*\{[^}]*opacity:\s*1;[^}]*visibility:\s*visible;[^}]*transform:\s*none;/s',
+            $css
+        );
+    }
+
     public function test_css_noi_dung_chi_tiet_can_deu_tren_mobile_va_day_hang_tren_desktop(): void
     {
         $css = (string) file_get_contents(public_path('css/frontend.css'));

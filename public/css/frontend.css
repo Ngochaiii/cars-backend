@@ -4356,6 +4356,16 @@ html.js .product-story.story-cta-visible .order-bar {
     visibility: visible;
     transform: translate3d(0, 0, 0);
 }
+/* Điện thoại: khách từ quảng cáo cần thấy Gọi/Zalo ngay, không chờ cuộn qua
+   ảnh đầu. Chừa chỗ ở đáy để thanh không che chân trang. */
+@media (max-width: 680px) {
+    html.js .product-story .order-bar {
+        opacity: 1;
+        visibility: visible;
+        transform: none;
+    }
+    body.product-page { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px)); }
+}
 
 @keyframes storyHeroMediaIn {
     from { opacity: 0; filter: saturate(.72); transform: scale(1.06); }
