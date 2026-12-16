@@ -3,7 +3,7 @@
 namespace App\Services;
 
 use App\Media\MediaStore;
-use App\Support\RichText;
+use App\Services\Articles\ArticleEditorial;
 use App\Support\Url;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
@@ -214,10 +214,13 @@ class GeminiArticleWriter
         Yêu cầu biên tập và SEO:
         - Bài dài 1.300–1.500 từ, mở đầu trả lời nhanh đúng ý định tìm kiếm.
         - Văn phong tự nhiên, hữu ích, dễ đọc; ưu tiên thông tin thực tế cho người đang tìm hiểu xe VinFast.
+        - Tư vấn như người hiểu xe tại Bắc Giang. Nêu ai phù hợp, khi nào nên cân nhắc lựa chọn khác và đánh đổi thực tế. Không giả vờ đã lái thử hoặc biết tình hình địa phương khi thiếu dữ liệu.
+        - Tránh văn mẫu như “trong bối cảnh hiện nay”, “không thể phủ nhận”, “vượt trội”, “hoàn toàn phù hợp”, “hoàn hảo”. Khi so sánh, nêu đối tượng, phiên bản, tiêu chí và căn cứ ngay gần nhận định. Thiếu nguồn thì bỏ kết luận hơn kém. Với chi phí, ghi rõ giả định và cách tính.
+        - Viết tiếng Việt, giữ tên riêng, thuật ngữ và đơn vị kỹ thuật. Không chào hỏi, xác nhận yêu cầu, mời người đọc nhắn cho AI hay dùng dấu câu để tung hô. Không để đoạn rỗng, chú thích HTML hoặc ngắt dòng liên tiếp.
         - Tự xác định MỘT từ khóa chính của bài (trường keyword), dạng người đọc thật sự gõ vào Google, rồi bám sát nó xuyên suốt tiêu đề SEO, câu mở đầu và các đề mục.
         - Chọn 5–10 từ khóa/cụm từ khóa sát chủ đề và có ý định tìm kiếm rõ ràng. Đưa chúng vào bài tự nhiên cùng các biến thể ngữ nghĩa; tuyệt đối không nhồi từ khóa.
         - Chỉ xuất nội dung thân bài bằng HTML sạch: p, h2, h3, strong, em, ul, ol, li, blockquote, table, thead, tbody, tr, th, td và a. Không dùng h1 vì tiêu đề trang đã là h1. Không dùng Markdown, script, style, iframe hoặc code fence.
-        - Có 3–6 đề mục h2/h3, đoạn văn ngắn, danh sách khi phù hợp và kết bài có lời mời liên hệ đại lý nhẹ nhàng.
+        - Có 3–6 đề mục h2/h3, đoạn văn ngắn, danh sách khi phù hợp và kết bài có lời mời liên hệ đại lý nhẹ nhàng, cụ thể theo chủ đề (tính chi phí theo số km, xem màu thực tế hoặc lái thử). Tránh lời hứa hỗ trợ chung chung.
         - SEO title dài tối đa 70 ký tự; meta description 140–165 ký tự; tóm tắt tối đa 400 ký tự.
         - SEO title viết hoa theo lối tiếng Việt: chỉ viết hoa chữ cái đầu câu và tên riêng (VinFast, VF 6, Bắc Giang). Tuyệt đối không viết hoa đầu mỗi từ theo kiểu tiếng Anh.
 
@@ -336,7 +339,7 @@ class GeminiArticleWriter
             throw new RuntimeException('Gemini trả về nội dung không đúng cấu trúc. Vui lòng tạo lại bài.');
         }
 
-        $article = RichText::clean((string) ($result['article_html'] ?? ''));
+        $article = ArticleEditorial::clean((string) ($result['article_html'] ?? ''));
         $article = preg_replace('/<\/?h1\b[^>]*>/i', '', $article) ?? $article;
         $keywords = collect($result['keywords'] ?? [])
             ->filter(fn (mixed $keyword): bool => is_string($keyword) && filled($keyword))

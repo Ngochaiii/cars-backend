@@ -33,7 +33,7 @@ class ArticleReview
             ?? $generation->input['keyword']
             ?? $generation->input['title']
         )));
-        $warnings = [];
+        $warnings = ArticleEditorial::warnings($result);
         $words = count(preg_split('/\s+/u', trim($text), -1, PREG_SPLIT_NO_EMPTY) ?: []);
         $checks = [
             'Từ khóa chính trong tiêu đề SEO' => $this->covers($result['seo_title'], $keyword),
